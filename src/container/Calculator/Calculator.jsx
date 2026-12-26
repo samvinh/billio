@@ -21,6 +21,7 @@ import {
   handleRemoveRow,
   handleRemoveSelected,
   handleRemoveSharer,
+  handleSetName,
   handleSetSharedBy,
 } from "../../handlers/handlers";
 
@@ -45,7 +46,9 @@ import { summarizeSplit } from "../../utils/splitView";
 import { keepCellOpen } from "../../utils/keepCellOpen";
 import { isUntouched } from "../../utils/blankRow";
 import { keepInView } from "../../utils/keepInView";
+import { savePastNames } from "../../utils/pastNames";
 import { useBlankRow } from "./useBlankRow";
+import NameSuggestions from "./NameSuggestions";
 import Header from "../Header/Header";
 import BottomBar from "./BottomBar";
 import PeopleSection from "./PeopleSection";
@@ -58,9 +61,9 @@ import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
 
-// Whether the price of the bottom row is the cell being edited
-const isLastPrice = (api, cell) =>
-  cell?.column.getColId() === "price" &&
+// Whether the cell being edited is this column of the bottom row
+const isLastRowCell = (api, cell, colId) =>
+  cell?.column.getColId() === colId &&
   cell.rowIndex === api.getDisplayedRowCount() - 1;
 
 // The bottom row, or the newest one if sorting moved it, when still untouched
@@ -148,6 +151,7 @@ const Calculator = () => {
     const rowData = getRowData(gridRef.current.api);
     setState((prevState) => ({ ...prevState, rowData }));
     writeItem("rowData", JSON.stringify(rowData));
+    savePastNames(rowData);
   }, []);
 
   useEffect(() => {
@@ -274,6 +278,7 @@ const Calculator = () => {
   const blankRow = useBlankRow(gridRef, handleRemoveRow(gridRef, syncRows));
   const removeSharer = handleRemoveSharer(gridRef, syncRows);
   const setSharedBy = handleSetSharedBy(gridRef, syncRows);
+  const setName = handleSetName(gridRef, syncRows);
 
   const setSelectMode = (on) => {
     const api = gridRef.current.api;
@@ -331,7 +336,7 @@ const Calculator = () => {
   // "+ Add item", or "Next item" while the bottom row's price is open
   const handleAddButton = () => {
     const api = gridRef.current.api;
-    const isNext = isLastPrice(api, api.getEditingCells()[0]);
+    const isNext = isLastRowCell(api, api.getEditingCells()[0], "price");
     flushSync(() => api.stopEditing());
     let node = findUntouchedRow(api); // no piles of blank rows
     if (!node) {
@@ -341,6 +346,17 @@ const Calculator = () => {
       if (isNext) blankRow.watch(node.id);
     }
     editCell(node.rowIndex, "name");
+  };
+
+  // A suggested name replaces what was typed, then on to the price
+  const handlePickName = (name) => {
+    const api = gridRef.current.api;
+    const cell = api.getEditingCells()[0];
+    if (!isLastRowCell(api, cell, "name")) return;
+    const node = api.getDisplayedRowAtIndex(cell.rowIndex);
+    flushSync(() => api.stopEditing(true)); // the part typed is never saved
+    flushSync(() => setName(node.data.id, name));
+    editCell(node.rowIndex, "price"); // sorting may have moved it
   };
 
   // Return moves along: qty, name, price, and from the bottom row to a new one.
@@ -357,7 +373,7 @@ const Calculator = () => {
     const api = gridRef.current.api;
     const cell = api.getEditingCells()[0];
     const colId = cell?.column.getColId();
-    const isLast = isLastPrice(api, cell);
+    const isLast = isLastRowCell(api, cell, "price");
     if (!cell || (colId === "price" && !isLast)) return; // just saves
 
     e.preventDefault();
@@ -368,7 +384,10 @@ const Calculator = () => {
   };
 
   const handleClearAll = () => {
-    gridRef.current.api.stopEditing(); // kept if the clear is cancelled
+    const api = gridRef.current.api;
+    api.stopEditing(); // kept if the clear is cancelled
+    // The grid reports that save too late, once the rows are gone
+    savePastNames(getRowData(api));
     clearData();
   };
 
@@ -378,7 +397,8 @@ const Calculator = () => {
     const cell = api.getEditingCells()[0];
     const next = cell && {
       key: `${cell.rowIndex}:${cell.column.getColId()}`,
-      isLastPrice: isLastPrice(api, cell),
+      isLastPrice: isLastRowCell(api, cell, "price"),
+      isLastName: isLastRowCell(api, cell, "name"),
     };
     setOpenCell(next || null);
   };
@@ -501,15 +521,21 @@ const Calculator = () => {
                 singleClickEdit={true}
               ></AgGridReact>
             </div>
-            <Button
-              ref={addButtonRef}
-              className={`add-item${isNext ? " is-next" : ""}`}
-              fullWidth
-              onMouseDown={keepCellOpen}
-              onClick={handleAddButton}
+            <NameSuggestions
+              gridBoxRef={gridBoxRef}
+              openCell={openCell}
+              onPick={handlePickName}
             >
-              {isNext ? "Next item" : "+ Add item"}
-            </Button>
+              <Button
+                ref={addButtonRef}
+                className={`add-item${isNext ? " is-next" : ""}`}
+                fullWidth
+                onMouseDown={keepCellOpen}
+                onClick={handleAddButton}
+              >
+                {isNext ? "Next item" : "+ Add item"}
+              </Button>
+            </NameSuggestions>
           </section>
           <div
             className="after-items"

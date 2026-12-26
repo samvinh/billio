@@ -1,5 +1,6 @@
 import { createRowId, emptyBill, getRowData } from "../utils/calculatorUtils";
 import { removeFromRows } from "../utils/people";
+import { PAST_NAMES_KEY } from "../utils/pastNames";
 import { clearStorage, readItem, writeItem } from "../utils/storage";
 
 // Handle adding an item to the grid
@@ -18,7 +19,7 @@ export const handleAddItem = (gridRef, syncRows) => () => {
 // Handle clearing all data
 export const handleClearData = (gridRef, setState) => () => {
   const userConfirmed = window.confirm(
-    "Are you sure you want to clear all data? This action cannot be undone."
+    "Clear this bill? This can't be undone. Item names you've used are kept on this device for suggestions."
   );
 
   if (!userConfirmed) return;
@@ -30,11 +31,13 @@ export const handleClearData = (gridRef, setState) => () => {
   gridRef.current.api.applyTransaction({
     remove: rowData,
   });
-  // These are preferences, so they stay
-  const kept = ["showItemCosts", "taxState", "savedTaxRates"].map((key) => [
-    key,
-    readItem(key),
-  ]);
+  // Preferences and past item names, so they stay
+  const kept = [
+    "showItemCosts",
+    "taxState",
+    "savedTaxRates",
+    PAST_NAMES_KEY,
+  ].map((key) => [key, readItem(key)]);
   clearStorage();
   kept.forEach(([key, value]) => {
     if (value !== null) writeItem(key, value);
@@ -75,6 +78,13 @@ const updateRows = (gridRef, syncRows, getChanges) => {
 export const handleSetSharedBy = (gridRef, syncRows) => (rowId, sharedBy) => {
   updateRows(gridRef, syncRows, (rows) =>
     rows.filter((row) => row.id === rowId).map((row) => ({ ...row, sharedBy }))
+  );
+};
+
+// Name one row, from a suggestion
+export const handleSetName = (gridRef, syncRows) => (rowId, name) => {
+  updateRows(gridRef, syncRows, (rows) =>
+    rows.filter((row) => row.id === rowId).map((row) => ({ ...row, name }))
   );
 };
 
