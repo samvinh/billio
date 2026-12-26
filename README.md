@@ -9,17 +9,17 @@ Use Billio when a shared bill needs splitting: add the items or scan the receipt
 Add what you bought, then tax, tip, fees and any discount.
 
 - **Quick typing:** Return goes from name to price, then "Next item" starts the next one.
-- **Scan receipt:** take or pick a photo, then check the items, tax, tip, fees and discount it finds before adding them. It can misread. The photo is read on your device, not uploaded, and the first scan downloads about 12 MB.
-- **Paste receipt:** do the same with a receipt's text, such as text copied from a photo on an iPhone.
+- **Scan receipt:** take or pick a photo, then check what it found before adding it. The first scan downloads about 12 MB.
+- **Paste receipt:** do the same with text copied from a receipt.
 - **Even split:** divide the total by a number of people, or add their names.
 - **By item:** with two or more names, pick who had what, including shared items.
 - **Who owes what:** show item costs under each name, or tap a person to see their share of tax and tip.
-- **Tip and discount:** tip in percent or dollars, with the dollar amount on each percentage button, and take a percentage off.
+- **Tip and discount:** tip in percent or dollars, and take a percentage off.
 - **Tax:** type a percent or the exact amount, or estimate it from a US state.
-- **Fees:** add a fee in dollars. By item, it's split by what each person ordered.
-- **Saved bills:** open, copy or delete them under "Bills". They're kept only in that browser, and Safari can remove them if you don't visit for a while. Adding Billio to your Home Screen helps, though the Home Screen version keeps its own bills, separate from Safari's.
-- **Text the split:** share what each person owes, with a link that opens an editable copy of the bill. The bill is inside the link, after the `#`, so it isn't sent to the site's host or stored online by Billio. Anyone with the link can read it, names included. Send a new one after changes. A very large bill goes without a link.
-- **PDF:** share it from your phone or download it on a computer. By item, it starts with a summary, then each person's items and the full bill.
+- **Fees:** add a fee in dollars, split along with the bill.
+- **Saved bills:** open, copy or delete past bills. They stay in that browser, and Safari can clear them if you don't visit for a while.
+- **Text the split:** send what each person owes, with a link to their own editable copy.
+- **PDF:** share or download a summary with the full details after it.
 
 State rates are averages of state and local sales tax as of July 2026, so the tax where you are can differ. A total that uses one is marked as estimated.
 
@@ -28,7 +28,7 @@ State rates are averages of state and local sales tax as of July 2026, so the ta
 React 18 with Material UI, AG Grid for the item list and pdfmake for the PDF, built with Create React App. Receipt photos are read with PaddleOCR models running on ONNX Runtime Web. Those files are in `public/reader/`, with credits in [NOTICE.txt](public/reader/NOTICE.txt).
 
 - **Phone first.** The layout and controls are designed around a small screen and a thumb.
-- **Private.** Bills are saved in your browser's local storage, and photos are read and PDFs made on your device. A bill only leaves your device when you share it.
+- **Private.** Bills stay in your browser, and photos are read and PDFs made on your device. A shared link holds the whole bill, so anyone with the link can read it.
 - **No extras in the code.** I haven't added ads, analytics or web fonts to the code.
 - **Tested.** Jest and React Testing Library check the math and the screens.
 
