@@ -493,3 +493,46 @@ test("allows a tax amount that lost its label", () => {
     read("Soup 5.00", "Pie 7.00", "Subtotal 12.00", "1.00", "Total 13.00")
   ).toMatchObject({ tax: 1, total: 13, problems: [] });
 });
+
+describe("store receipts", () => {
+  test.each(["X", "\u0425", "\u03a7", "O", "0", "TF"])(
+    "reads prices followed by the tax flag %s",
+    (flag) => {
+      const receipt = read(
+        "PAPER TOWELS 001122334455",
+        `6.25 ${flag}`,
+        "DISH SOAP 009988776655 F",
+        `2.40 ${flag}`,
+        "SUBTOTAL",
+        "8.65",
+        "TAX 1",
+        "0.50",
+        "TOTAL",
+        "9.15"
+      );
+      expect(receipt).toMatchObject({
+        items: [
+          { name: "PAPER TOWELS", qty: 1, total: 6.25 },
+          { name: "DISH SOAP", qty: 1, total: 2.4 },
+        ],
+        subtotal: 8.65,
+        tax: 0.5,
+        total: 9.15,
+        problems: [],
+      });
+    }
+  );
+
+  test("takes item codes off names, and leaves short numbers", () => {
+    const receipt = read(
+      "BATTERY AA12 0112233445566| 4.00 X",
+      "SPONGE 3000 5.00 0",
+      "Total 9.00"
+    );
+    expect(receipt.items.map((i) => i.name)).toEqual([
+      "BATTERY AA12",
+      "SPONGE 3000",
+    ]);
+    expect(receipt.items.map((i) => i.total)).toEqual([4, 5]);
+  });
+});

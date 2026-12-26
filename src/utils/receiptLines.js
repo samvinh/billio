@@ -112,6 +112,10 @@ const DISCOUNTED =
 const FREE_FROM = /(gluten|sugar|dairy|nut|fat|lactose|caffeine|alcohol)[\s-]*free/i;
 const NEGATIVE_UNIT = /\([^()]*-\s?\d+[.,]\d{2}\)?/;
 
+// A store's item code after the words, maybe with a flag or a stray mark
+const STORE_CODE =
+  /^(.*[a-z].*?)\s+\d{8,14}(?:\s?[a-z]|\s0|\s?[^\sa-z\d]{1,2})?$/i;
+
 // The count at the front or in brackets, and the name without it
 export const readName = (line) => {
   // An item code ahead of the count, as in "A12 4 Gyoza"
@@ -144,7 +148,10 @@ export const readName = (line) => {
     name = name.slice(0, behind.index);
   }
   return {
-    name: name.replace(/[\s.,:;~_-]+$/, "").trim(),
+    name: name
+      .replace(STORE_CODE, "$1")
+      .replace(/[\s.,:;~_-]+$/, "")
+      .trim(),
     qty,
     counted,
     annotated: Boolean(note),
