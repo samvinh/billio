@@ -16,6 +16,7 @@ import {
 } from "../../config/gridConfig";
 import {
   handleAddItem,
+  handleAddReceipt,
   handleClearData,
   handleDeselectAll,
   handleRemoveRow,
@@ -53,7 +54,13 @@ import SplitModeSection from "./SplitModeSection";
 import WhoHadWhat from "./WhoHadWhat";
 import WhoOwesWhat from "./WhoOwesWhat";
 import BillCard from "./BillCard";
-import { clearedTax, isTaxEstimated, parseSavedTax } from "../../utils/tax";
+import {
+  clearedTax,
+  isTaxEstimated,
+  parseSavedTax,
+  rememberRate,
+} from "../../utils/tax";
+import { planReceipt } from "../../utils/receiptReview";
 import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
@@ -70,6 +77,9 @@ const findUntouchedRow = (api) => {
   const last = api.getDisplayedRowAtIndex(api.getDisplayedRowCount() - 1);
   return [last, newest].find((node) => node && isUntouched(node.data));
 };
+
+// Kept out of the first load, as most bills are typed in
+const loadReceiptSheet = () => import("./PasteReceipt");
 
 const Calculator = () => {
   const exportingRef = useRef(false);
@@ -112,9 +122,12 @@ const Calculator = () => {
     }
   };
 
-  // Load the PDF code shortly after startup so exporting is quick
+  // Load the PDF and receipt code shortly after startup so both are quick
   useEffect(() => {
-    const timer = setTimeout(() => loadPdfMake().catch(() => {}), 2000);
+    const timer = setTimeout(() => {
+      loadPdfMake().catch(() => {});
+      loadReceiptSheet().catch(() => {});
+    }, 2000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -133,6 +146,11 @@ const Calculator = () => {
   const gridRef = useRef();
   const gridBoxRef = useRef();
   const addButtonRef = useRef();
+  const pasteButtonRef = useRef();
+
+  // The paste receipt sheet: its component once loaded, until it has closed
+  const [ReceiptSheet, setReceiptSheet] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   // The open cell, for the button under the rows and for scrolling
   const [openCell, setOpenCell] = useState(null);
@@ -274,6 +292,7 @@ const Calculator = () => {
   const blankRow = useBlankRow(gridRef, handleRemoveRow(gridRef, syncRows));
   const removeSharer = handleRemoveSharer(gridRef, syncRows);
   const setSharedBy = handleSetSharedBy(gridRef, syncRows);
+  const addReceipt = handleAddReceipt(gridRef, syncRows);
 
   const setSelectMode = (on) => {
     const api = gridRef.current.api;
@@ -293,6 +312,40 @@ const Calculator = () => {
   };
   const handleSectionsClick = (e) => {
     if (isButton(e)) gridRef.current.api.stopEditing();
+  };
+
+  const openReceipt = async () => {
+    gridRef.current.api.stopEditing();
+    blankRow.settle(true);
+    try {
+      const { default: Sheet } = await loadReceiptSheet();
+      setReceiptSheet(() => Sheet);
+      setReceiptOpen(true);
+    } catch {
+      window.alert(
+        "Paste receipt couldn't be opened. Please check your connection and try again."
+      );
+    }
+  };
+
+  // All at once: the rows through the grid, then tax, tip and discount
+  const handleReceipt = (values, keep) => {
+    if (!receiptOpen) return; // ignore double taps
+    const api = gridRef.current.api;
+    const { rows, settings } = planReceipt(
+      values,
+      getRowData(api),
+      state,
+      keep
+    );
+    addReceipt(rows, findUntouchedRow(api)?.data);
+    setState((prevState) => ({ ...rememberRate(prevState), ...settings }));
+    setReceiptOpen(false);
+  };
+
+  const handleReceiptGone = () => {
+    setReceiptSheet(null); // drops the pasted text
+    pasteButtonRef.current?.focus({ preventScroll: true });
   };
 
   const handleSelectButton = () => {
@@ -510,6 +563,16 @@ const Calculator = () => {
             >
               {isNext ? "Next item" : "+ Add item"}
             </Button>
+            {!selecting && (
+              <Button
+                ref={pasteButtonRef}
+                className="text-action paste-receipt"
+                onMouseDown={keepCellOpen}
+                onClick={openReceipt}
+              >
+                Paste receipt
+              </Button>
+            )}
           </section>
           <div
             className="after-items"
@@ -563,6 +626,16 @@ const Calculator = () => {
           ready={state.loaded}
           onExport={handleExportPDF}
         />
+        {ReceiptSheet && (
+          <ReceiptSheet
+            open={receiptOpen}
+            bill={state}
+            rows={state.rowData}
+            onAdd={handleReceipt}
+            onClose={() => setReceiptOpen(false)}
+            onExited={handleReceiptGone}
+          />
+        )}
       </div>
     </ThemeProvider>
   );

@@ -15,6 +15,15 @@ export const handleAddItem = (gridRef, syncRows) => () => {
   return added?.add?.[0]; // the grid's node for the new row
 };
 
+// Add a receipt's rows after the others, in place of an untouched blank row
+export const handleAddReceipt = (gridRef, syncRows) => (rows, blank) => {
+  gridRef.current.api.applyTransaction({
+    remove: blank ? [blank] : [],
+    add: rows.map((row) => ({ id: createRowId(), ...row })),
+  });
+  syncRows();
+};
+
 // Handle clearing all data
 export const handleClearData = (gridRef, setState) => () => {
   const userConfirmed = window.confirm(

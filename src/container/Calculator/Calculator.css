@@ -79,6 +79,14 @@
   margin-right: -8px;
 }
 
+/* Quiet, under Add item. Only as wide as its words, against stray taps. */
+.paste-receipt.paste-receipt {
+  display: flex;
+  margin: 4px auto -8px;
+  padding: 0 16px;
+  font-weight: 400;
+}
+
 .text-action.is-delete {
   color: var(--danger);
   font-weight: 700;

@@ -1,0 +1,401 @@
+/* The paste receipt sheet: the whole screen on phones, a box on desktop */
+.receipt-sheet.receipt-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.receipt-sheet.receipt-sheet:not(.MuiDialog-paperFullScreen) {
+  height: min(720px, 100% - 48px);
+  margin: 24px;
+  border-radius: 14px;
+}
+
+.receipt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px;
+  padding-top: max(6px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--line);
+}
+
+.receipt-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  outline: 0;
+}
+
+.receipt-header .text-action.text-action {
+  flex-shrink: 0;
+}
+
+.receipt-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.receipt-body.is-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.receipt-body .receipt-text {
+  flex: 1 0 120px;
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.paste-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.paste-button.paste-button,
+.back-button.back-button {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  color: var(--focus);
+  font-size: 1rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.receipt-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.receipt-alert svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.receipt-body > .receipt-alert {
+  flex-shrink: 0;
+}
+
+.receipt-lead {
+  margin-bottom: 10px;
+}
+
+/* One row a line: qty, name, total and remove */
+.line-headings,
+.receipt-line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 88px 44px;
+  grid-template-areas: "qty name total remove";
+  align-items: start;
+  column-gap: 6px;
+}
+
+.line-headings {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.line-headings > :first-child {
+  text-align: center;
+}
+
+.line-headings > :last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.receipt-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-line {
+  padding: 4px 0;
+}
+
+.receipt-line .text-box {
+  height: 44px;
+  padding: 0 8px;
+}
+
+.line-qty {
+  grid-area: qty;
+  text-align: center;
+}
+
+.line-name {
+  grid-area: name;
+  display: grid;
+}
+
+/* The box and an unseen copy of its text share one spot */
+.line-name::after,
+.line-name > textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--edge);
+  font: inherit;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.line-name::after {
+  content: attr(data-value) " ";
+  padding: 10px 8px;
+  visibility: hidden;
+}
+
+.receipt-line .line-name > textarea {
+  height: 100%;
+  min-height: 44px;
+  padding: 10px 8px;
+  resize: none;
+}
+
+.line-total {
+  grid-area: total;
+  text-align: right;
+}
+
+.line-remove {
+  grid-area: remove;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.line-remove:focus-visible,
+.replace input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.receipt-line .field-error {
+  grid-column: 1 / -1;
+}
+
+/* Where a removed line was, the same height as a line */
+.receipt-undo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 0;
+  color: var(--ink-soft);
+}
+
+.receipt-undo span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Under the box it's about */
+.receipt-line .field-error.is-name {
+  padding-left: 54px;
+}
+
+.receipt-line .field-error.is-price {
+  text-align: right;
+  padding-right: 50px;
+}
+
+.receipt-sheet .text-box[aria-invalid="true"],
+.receipt-line .line-name > textarea[aria-invalid="true"] {
+  border: 2px solid var(--danger);
+}
+
+/* Narrow phones: the name gets a row to itself */
+@media screen and (max-width: 374px) {
+  .line-headings {
+    display: none;
+  }
+
+  .receipt-line .field-error.is-name {
+    padding-left: 0;
+  }
+
+  .receipt-line {
+    grid-template-columns: 64px minmax(0, 1fr) 104px 44px;
+    grid-template-areas:
+      "name name name remove"
+      "qty . total .";
+    row-gap: 4px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+.receipt-extras {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.extra {
+  padding: 6px 0;
+}
+
+.extra-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.extra-line label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.extra-line .text-box {
+  flex: 0 0 96px;
+  height: 44px;
+  padding: 0 8px;
+  text-align: right;
+}
+
+.extra-button.extra-button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  color: var(--focus);
+  font-size: 1rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.add-extra.add-extra {
+  padding: 0;
+}
+
+.replace label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.replace input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+.replace .note {
+  margin-top: 4px;
+}
+
+.after-total {
+  margin-top: 12px;
+}
+
+.after-total .note {
+  display: block;
+}
+
+.receipt-footer {
+  padding: 10px 16px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  border-top: 1px solid var(--line);
+}
+
+.sum-check {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.sum-check svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.sum-check svg.is-ticked {
+  color: var(--focus);
+}
+
+.sum-detail {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.receipt-footer > .field-error {
+  margin: 0 0 8px;
+}
+
+.receipt-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.receipt-actions .primary-button.primary-button {
+  flex: 1;
+}
+
+/* Short screens: the list needs the room more than the hint does */
+@media screen and (max-height: 700px) {
+  .sum-detail.is-hint {
+    display: none;
+  }
+}
+
+/* With the keyboard up there is little room, and no home bar to clear */
+.receipt-dialog.has-keyboard .receipt-footer {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.receipt-dialog.has-keyboard .receipt-sheet:not(.MuiDialog-paperFullScreen) {
+  height: calc(100% - 16px);
+  margin: 8px;
+}
+
+.receipt-dialog.has-keyboard .sum-check {
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+.receipt-dialog.has-keyboard .sum-detail {
+  display: none;
+}
