@@ -9,7 +9,7 @@ const Header = ({ billName, onBillNameChange, onClear }) => (
       <div className="brand-row">
         <h1 className="brand">
           <img
-            src={`${process.env.PUBLIC_URL}/billio-logo-symbol.png`}
+            src={`${process.env.PUBLIC_URL}/billio-symbol.svg`}
             alt=""
             width="36"
             height="36"

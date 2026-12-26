@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="11.18 8.81 81.85 81.85">
+  <defs><path id="r" d="M25 19a4 4 0 0 1 4-4H71a4 4 0 0 1 4 4V79l-5 6-5-6-5 6-5-6-5 6-5-6-5 6-5-6-5 6-5-6Z"/></defs>
+  <use href="#r" fill="#2ed2bd" transform="translate(5 -1) rotate(14 50 80) translate(8 8) scale(.84)"/>
+  <g transform="translate(-9 -1) rotate(-5 50 80) translate(8 8) scale(.84)">
+    <use href="#r" fill="#fff"/>
+    <rect x="33" y="24" width="34" height="5.5" rx="2.7" fill="#1c3029"/>
+    <rect x="33" y="35" width="25" height="5.5" rx="2.7" fill="#1c3029"/>
+    <rect x="33" y="46" width="30" height="5.5" rx="2.7" fill="#1c3029"/>
+    <rect x="47" y="60" width="20" height="9" rx="3" fill="#0f9c8b"/>
+  </g>
+</svg>
