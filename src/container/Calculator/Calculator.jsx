@@ -63,6 +63,18 @@ import PeopleSection from "./PeopleSection";
 import SplitModeSection from "./SplitModeSection";
 import WhoHadWhat from "./WhoHadWhat";
 import WhoOwesWhat from "./WhoOwesWhat";
+import TaxSection from "./TaxSection";
+import {
+  changeTaxType,
+  chooseState,
+  clearedTax,
+  isTaxEstimated,
+  parseSavedTax,
+  rememberRate,
+  restoreAverage,
+  typeTaxAmount,
+  typeTaxPercentage,
+} from "../../utils/tax";
 import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
@@ -80,6 +92,7 @@ const Calculator = () => {
       {
         ...state,
         ...calculateBill(state.rowData, state),
+        taxEstimated: isTaxEstimated(state),
         tipPercentage: toNumber(state.tip),
         contributors: joinNames(state.people),
         splitDivisor: evenSplitCount(state.people, state.splitDivisor),
@@ -117,7 +130,13 @@ const Calculator = () => {
 
   const [state, setState] = useState({
     ...emptyBill,
-    showItemCosts: false, // a preference, so not part of emptyBill
+    // Preferences, so not part of emptyBill
+    showItemCosts: false,
+    taxState: "",
+    savedTaxRates: {},
+    pendingRateState: "", // a typed rate not yet remembered; never stored
+    loaded: false, // nothing is saved until the saved bill has been read
+    clearCount: 0,
     options: false,
   });
 
@@ -136,7 +155,7 @@ const Calculator = () => {
     const billName = readItem("billName") || "";
     const rowData = parseSavedRows(readItem("rowData"));
     const discountPercentage = toNumber(readItem("discountPercentage"));
-    const taxPercentage = toNumber(readItem("taxPercentage"));
+    const tax = parseSavedTax(readItem);
     const tip = toNumber(readItem("tip"));
     const splitDivisor = toNumber(readItem("splitDivisor"), 1);
     const tipType =
@@ -156,37 +175,55 @@ const Calculator = () => {
       people,
       rowData,
       discountPercentage,
-      taxPercentage,
+      ...tax,
       tip,
       splitDivisor,
       tipType,
       splitMode,
       showItemCosts,
+      loaded: true,
     }));
   }, []);
 
+  // The saves wait for the load: StrictMode runs effects twice, and the second
+  // load would otherwise read back an empty bill
   useEffect(() => {
+    if (!state.loaded) return;
     writeItem("billName", state.billName);
     writeItem("rowData", JSON.stringify(state.rowData));
-  }, [state.billName, state.rowData]);
+  }, [state.loaded, state.billName, state.rowData]);
 
   // Must stay below the load effect, which checks for a saved people list
   useEffect(() => {
+    if (!state.loaded) return;
     writeItem("people", JSON.stringify(state.people));
     // Older versions of the app read this
     writeItem("contributors", joinNames(state.people));
-  }, [state.people]);
+  }, [state.loaded, state.people]);
 
   useEffect(() => {
+    if (!state.loaded) return;
     writeItem("tipType", state.tipType);
     writeItem("discountPercentage", state.discountPercentage);
     writeItem("taxPercentage", state.taxPercentage);
+    writeItem("taxType", state.taxType);
+    writeItem("taxAmount", state.taxAmount);
+    writeItem("taxState", state.taxState);
+    writeItem("savedTaxRates", JSON.stringify(state.savedTaxRates));
+    writeItem("taxPercentEstimated", state.taxPercentEstimated);
     writeItem("tip", state.tip);
     writeItem("splitDivisor", state.splitDivisor);
     writeItem("splitMode", state.splitMode);
     writeItem("showItemCosts", state.showItemCosts);
   }, [
+    state.loaded,
+    state.clearCount, // Clear All empties storage, so save again
     state.taxPercentage,
+    state.taxType,
+    state.taxAmount,
+    state.taxState,
+    state.savedTaxRates,
+    state.taxPercentEstimated,
     state.discountPercentage,
     state.tip,
     state.tipType,
@@ -223,11 +260,9 @@ const Calculator = () => {
   const handleToggleOptions = () =>
     setState((prevState) => ({ ...prevState, options: !prevState.options }));
 
-  const handleTaxPercentageChange = (e) =>
-    setState((prevState) => ({
-      ...prevState,
-      taxPercentage: parseNumberInput(e.target.value),
-    }));
+  // Apply one of the tax functions to the latest state
+  const updateTax = (change, value) =>
+    setState((prevState) => change(prevState, value));
 
   const handleDiscountPercentageChange = (e) =>
     setState((prevState) => ({
@@ -249,7 +284,12 @@ const Calculator = () => {
 
   const addItem = handleAddItem(gridRef, syncRows);
   const clearData = handleClearData(gridRef, (newState) => {
-    setState((prevState) => ({ ...prevState, ...newState }));
+    setState((prevState) => ({
+      ...prevState,
+      ...newState,
+      ...clearedTax(prevState),
+      clearCount: prevState.clearCount + 1,
+    }));
   });
   const deselect = handleDeselectAll(gridRef);
 
@@ -425,22 +465,16 @@ const Calculator = () => {
                   }}
                   onChange={handleDiscountPercentageChange}
                 />
-                <TextField
-                  id="tax-percentage"
-                  value={state.taxPercentage}
-                  type="number"
-                  variant="standard"
-                  label="Tax percent"
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">%</InputAdornment>
-                    ),
-                  }}
-                  inputProps={{
-                    min: 0,
-                    step: "1",
-                  }}
-                  onChange={handleTaxPercentageChange}
+                <TaxSection
+                  bill={state}
+                  onTypeChange={(taxType) => updateTax(changeTaxType, taxType)}
+                  onStateChange={(code) => updateTax(chooseState, code)}
+                  onPercentageChange={(text) =>
+                    updateTax(typeTaxPercentage, text)
+                  }
+                  onAmountChange={(text) => updateTax(typeTaxAmount, text)}
+                  onRateDone={() => updateTax(rememberRate)}
+                  onUseAverage={() => updateTax(restoreAverage)}
                 />
                 <div className="tip-percentage">
                   <FormControlLabel
@@ -513,7 +547,10 @@ const Calculator = () => {
                 {(bill.subtotal - bill.discount).toFixed(2)}
               </Typography>
             )}
-            <Typography>Tax: ${bill.tax.toFixed(2)}</Typography>
+            <Typography>
+              {isTaxEstimated(state) ? "Tax, estimated" : "Tax"}: $
+              {bill.tax.toFixed(2)}
+            </Typography>
             <div>
               <Typography variant="body1">
                 Tip: ${bill.tip.toFixed(2)}

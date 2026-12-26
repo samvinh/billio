@@ -7,6 +7,9 @@ export const emptyBill = {
   rowData: [],
   discountPercentage: 0,
   taxPercentage: 0,
+  taxType: "percentage", // or 'absolute'
+  taxAmount: 0, // dollars, used when absolute
+  taxPercentEstimated: false, // the percent is a state average
   tip: 0,
   tipType: "absolute", // or 'percentage'
   splitDivisor: 1,
@@ -145,16 +148,31 @@ export const calculatePercentageTip = (subtotal, tipPercentage) => {
   return percentOf(subtotal, tipPercentage);
 };
 
+// A tax percent that can be used
+export const isValidRate = (rate) =>
+  typeof rate === "number" && rate >= 0 && rate <= 100;
+
+// Dollars that can be used: not negative, and small enough to count in cents
+export const isValidAmount = (dollars) =>
+  typeof dollars === "number" &&
+  dollars >= 0 &&
+  Number.isSafeInteger(Math.round(dollars * 100));
+
 // The whole bill in dollars, each part rounded to the cent
 export const calculateBill = (
   rowData,
-  { discountPercentage, taxPercentage, tip, tipType } = {}
+  { discountPercentage, taxPercentage, taxType, taxAmount, tip, tipType } = {}
 ) => {
   const subtotal = calculateSubtotal(rowData);
   const discount =
     calculateDiscount(subtotal, toNumber(discountPercentage)) || 0;
+  const rate = toNumber(taxPercentage);
+  const amount = toNumber(taxAmount);
+  // Unusable tax entries count as 0
   const tax =
-    calculateTax(subtotal, discount, toNumber(taxPercentage)) || 0;
+    (taxType === "absolute"
+      ? isValidAmount(amount) && toCents(amount) / 100
+      : isValidRate(rate) && calculateTax(subtotal, discount, rate)) || 0;
   const tipAmount =
     (tipType === "percentage"
       ? calculatePercentageTip(subtotal, toNumber(tip))

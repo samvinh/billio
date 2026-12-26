@@ -28,10 +28,15 @@ export const handleClearData = (gridRef, setState) => () => {
   gridRef.current.api.applyTransaction({
     remove: rowData,
   });
-  // Showing item costs is a preference, so it stays
-  const showItemCosts = readItem("showItemCosts");
+  // These are preferences, so they stay
+  const kept = ["showItemCosts", "taxState", "savedTaxRates"].map((key) => [
+    key,
+    readItem(key),
+  ]);
   clearStorage();
-  if (showItemCosts !== null) writeItem("showItemCosts", showItemCosts);
+  kept.forEach(([key, value]) => {
+    if (value !== null) writeItem(key, value);
+  });
   setState({ ...emptyBill, rowData: [] });
 };
 

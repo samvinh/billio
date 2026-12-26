@@ -39,6 +39,7 @@ export const buildBillPdf = (bill, now) => {
     subtotal,
     discount,
     tax,
+    taxEstimated,
     tip,
     total,
     tipType,
@@ -135,7 +136,7 @@ export const buildBillPdf = (bill, now) => {
                   discount > 0 ? `-$${discount.toFixed(2)}` : money(discount),
                 ],
                 ["Discounted Subtotal", money(subtotal - discount)],
-                ["Tax", money(tax)],
+                [taxEstimated ? "Tax (estimated)" : "Tax", money(tax)],
                 [
                   "Tip",
                   tipType === "percentage"
