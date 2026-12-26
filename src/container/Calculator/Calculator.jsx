@@ -2,7 +2,6 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { AgGridReact } from "ag-grid-react";
 import Button from "@mui/material/Button";
-import { isMobile } from "react-device-detect";
 
 import "ag-grid-community/styles/ag-grid.css"; // Core grid CSS, always needed
 import "ag-grid-community/styles/ag-theme-alpine.css"; // Optional theme CSS
@@ -19,6 +18,7 @@ import {
   handleAddItem,
   handleClearData,
   handleDeselectAll,
+  handleRemoveRow,
   handleRemoveSelected,
   handleRemoveSharer,
   handleSetSharedBy,
@@ -43,6 +43,9 @@ import {
 } from "../../utils/people";
 import { summarizeSplit } from "../../utils/splitView";
 import { keepCellOpen } from "../../utils/keepCellOpen";
+import { isUntouched } from "../../utils/blankRow";
+import { keepInView } from "../../utils/keepInView";
+import { useBlankRow } from "./useBlankRow";
 import Header from "../Header/Header";
 import BottomBar from "./BottomBar";
 import PeopleSection from "./PeopleSection";
@@ -55,6 +58,19 @@ import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
 
+// Whether the price of the bottom row is the cell being edited
+const isLastPrice = (api, cell) =>
+  cell?.column.getColId() === "price" &&
+  cell.rowIndex === api.getDisplayedRowCount() - 1;
+
+// The bottom row, or the newest one if sorting moved it, when still untouched
+const findUntouchedRow = (api) => {
+  let newest;
+  api.forEachNode((node) => (newest = node));
+  const last = api.getDisplayedRowAtIndex(api.getDisplayedRowCount() - 1);
+  return [last, newest].find((node) => node && isUntouched(node.data));
+};
+
 const Calculator = () => {
   const exportingRef = useRef(false);
 
@@ -65,6 +81,7 @@ const Calculator = () => {
     // Build before waiting, so the PDF shows the bill as it was when tapped.
     // Saves an open cell first, and reads and totals the rows from the grid.
     gridRef.current.api.stopEditing();
+    blankRow.settle(true);
     const rowData = getRowData(gridRef.current.api);
     const { pdfFilename, docDefinition } = buildBillPdf(
       {
@@ -114,6 +131,11 @@ const Calculator = () => {
   });
 
   const gridRef = useRef();
+  const gridBoxRef = useRef();
+  const addButtonRef = useRef();
+
+  // The open cell, for the button under the rows and for scrolling
+  const [openCell, setOpenCell] = useState(null);
 
   // Select shows the checkbox column, for deleting rows
   const [selecting, setSelecting] = useState(false);
@@ -249,12 +271,14 @@ const Calculator = () => {
   const deselect = handleDeselectAll(gridRef);
 
   const onRemoveSelected = handleRemoveSelected(gridRef, syncRows);
+  const blankRow = useBlankRow(gridRef, handleRemoveRow(gridRef, syncRows));
   const removeSharer = handleRemoveSharer(gridRef, syncRows);
   const setSharedBy = handleSetSharedBy(gridRef, syncRows);
 
   const setSelectMode = (on) => {
     const api = gridRef.current.api;
     api.stopEditing();
+    blankRow.settle(true);
     if (!on) deselect();
     api.setColumnsVisible(["select"], on);
     setSelecting(on);
@@ -291,16 +315,56 @@ const Calculator = () => {
     setSelectedCount(0);
   }, [hasRows, selecting]);
 
+  // Everything here happens at once, within the tap or key press, so that a
+  // phone opens its keyboard, or keeps it up
+  const editCell = (rowIndex, colKey) => {
+    const api = gridRef.current.api;
+    flushSync(() => api.stopEditing()); // keep anything still being typed
+    flushSync(() => api.startEditingCell({ rowIndex, colKey }));
+    const input = gridBoxRef.current.querySelector(
+      ".ag-cell-inline-editing input"
+    );
+    input?.focus();
+    input?.select();
+  };
+
+  // "+ Add item", or "Next item" while the bottom row's price is open
   const handleAddButton = () => {
     const api = gridRef.current.api;
-    api.stopEditing(); // keep anything still being typed
-    let node;
-    // Renders the new row now, so editing can start within the tap and a phone
-    // opens its keyboard for the name
-    flushSync(() => {
-      node = addItem();
-    });
-    api.startEditingCell({ rowIndex: node.rowIndex, colKey: "name" });
+    const isNext = isLastPrice(api, api.getEditingCells()[0]);
+    flushSync(() => api.stopEditing());
+    let node = findUntouchedRow(api); // no piles of blank rows
+    if (!node) {
+      flushSync(() => {
+        node = addItem();
+      });
+      if (isNext) blankRow.watch(node.id);
+    }
+    editCell(node.rowIndex, "name");
+  };
+
+  // Return moves along: qty, name, price, and from the bottom row to a new one.
+  // Caught before the grid sees it, which would only close the box.
+  const handleGridKeyDown = (e) => {
+    if (!e.target.closest(".ag-cell-inline-editing")) return;
+    // Escape leaves a row added by Next item, once the grid has cancelled
+    if (e.key === "Escape") return void setTimeout(blankRow.settle, 0, true);
+    if (e.key !== "Enter") return;
+    // Return is choosing a word, not finishing the box
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      return e.stopPropagation();
+    }
+    const api = gridRef.current.api;
+    const cell = api.getEditingCells()[0];
+    const colId = cell?.column.getColId();
+    const isLast = isLastPrice(api, cell);
+    if (!cell || (colId === "price" && !isLast)) return; // just saves
+
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (isLast) return handleAddButton();
+    editCell(cell.rowIndex, colId === "name" ? "price" : "name");
   };
 
   const handleClearAll = () => {
@@ -308,9 +372,34 @@ const Calculator = () => {
     clearData();
   };
 
+  const updateOpenCell = () => {
+    const api = gridRef.current?.api;
+    if (!api || api.isDestroyed()) return;
+    const cell = api.getEditingCells()[0];
+    const next = cell && {
+      key: `${cell.rowIndex}:${cell.column.getColId()}`,
+      isLastPrice: isLastPrice(api, cell),
+    };
+    setOpenCell(next || null);
+  };
+
   const onCellEditingStopped = () => {
     syncRows();
+    updateOpenCell();
   };
+
+  const openCellKey = openCell?.key;
+  useEffect(() => {
+    if (!openCellKey) return;
+    return keepInView(() => ({
+      row: gridBoxRef.current
+        ?.querySelector(".ag-cell-inline-editing")
+        ?.closest(".ag-row"),
+      button: addButtonRef.current,
+      bar: document.querySelector(".bottom-bar"),
+    }));
+  }, [openCellKey]);
+  const isNext = Boolean(openCell?.isLastPrice);
 
   // Save the open cell before a tap on another one starts a new edit
   const handleGridClick = (e) => {
@@ -318,8 +407,6 @@ const Calculator = () => {
       gridRef.current?.api?.stopEditing();
     }
   };
-
-  const singleClickEdit = isMobile;
 
   const bill = calculateBill(state.rowData, state);
   const splitDivisor = evenSplitCount(
@@ -384,6 +471,8 @@ const Calculator = () => {
             {!hasRows && <p className="no-items">No items yet</p>}
             {/* Kept mounted when empty: the grid owns the rows */}
             <div
+              ref={gridBoxRef}
+              onKeyDownCapture={handleGridKeyDown}
               className={`ag-theme-alpine items-grid${
                 hasRows ? "" : " is-empty"
               }`}
@@ -403,20 +492,23 @@ const Calculator = () => {
                 suppressNoRowsOverlay={true}
                 animateRows={true}
                 stopEditingWhenCellsLoseFocus={true}
+                onCellEditingStarted={updateOpenCell}
                 onCellEditingStopped={onCellEditingStopped}
+                onModelUpdated={updateOpenCell}
                 onSelectionChanged={(e) =>
                   setSelectedCount(e.api.getSelectedRows().length)
                 }
-                singleClickEdit={singleClickEdit}
+                singleClickEdit={true}
               ></AgGridReact>
             </div>
             <Button
-              className="add-item"
+              ref={addButtonRef}
+              className={`add-item${isNext ? " is-next" : ""}`}
               fullWidth
               onMouseDown={keepCellOpen}
               onClick={handleAddButton}
             >
-              + Add item
+              {isNext ? "Next item" : "+ Add item"}
             </Button>
           </section>
           <div

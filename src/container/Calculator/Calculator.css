@@ -96,6 +96,15 @@
   border-radius: 10px;
 }
 
+/* While the last price is open: filled, but the same size in the same place */
+.add-item.add-item.is-next,
+.add-item.add-item.is-next:hover {
+  border: 1.5px solid var(--teal);
+  background: var(--teal);
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* Items */
 .items-heading {
   display: flex;

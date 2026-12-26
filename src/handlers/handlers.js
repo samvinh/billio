@@ -84,3 +84,11 @@ export const handleRemoveSharer = (gridRef, syncRows) => (personId) => {
     removeFromRows(rows, personId).filter((row, i) => row !== rows[i])
   );
 };
+
+// Remove one row without asking
+export const handleRemoveRow = (gridRef, syncRows) => (rowId) => {
+  const node = gridRef.current.api.getRowNode(rowId);
+  if (!node) return;
+  gridRef.current.api.applyTransaction({ remove: [node.data] });
+  syncRows();
+};

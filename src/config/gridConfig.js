@@ -1,4 +1,5 @@
 import { DecimalCellEditor } from "./DecimalCellEditor";
+import { NameCellEditor } from "./NameCellEditor";
 import { parseCellNumber } from "../utils/calculatorUtils";
 
 // Nothing to drag, so the header stays simple and the columns stay put
@@ -13,11 +14,17 @@ const toggleRow = ({ node, event }) => {
   node.setSelected(!node.isSelected());
 };
 
+// Delete and Backspace erase only inside an open box, so a stray key on a
+// focused cell can't wipe it
+const keepClosedCell = ({ editing, event }) =>
+  !editing && (event.key === "Backspace" || event.key === "Delete");
+
 // Widths include the 8px gap drawn inside every column but the last
 const numberColDef = {
   editable: true,
   cellEditor: DecimalCellEditor,
   valueParser: (params) => parseCellNumber(params.newValue),
+  suppressKeyboardEvent: keepClosedCell,
 };
 
 export const columnDefs = [
@@ -37,6 +44,8 @@ export const columnDefs = [
     headerName: "Item",
     flex: 1,
     editable: true,
+    cellEditor: NameCellEditor,
+    suppressKeyboardEvent: keepClosedCell,
     wrapText: true,
     autoHeight: true,
     cellClass: "name-cell",
