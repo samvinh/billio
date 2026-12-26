@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { flushSync } from "react-dom";
 import { AgGridReact } from "ag-grid-react";
 import Button from "@mui/material/Button";
@@ -63,6 +64,7 @@ import {
 } from "../../utils/tax";
 import { planReceipt } from "../../utils/receiptReview";
 import { buildBillPdf } from "../../utils/billPdf";
+import { canSharePdf, deliverPdf } from "../../utils/sharePdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
 
@@ -85,6 +87,10 @@ const loadReceiptSheet = () => import("./PasteReceipt");
 const Calculator = () => {
   const exportingRef = useRef(false);
 
+  // Phones that can share files get their share menu instead of a download
+  const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const sharing = touch && canSharePdf();
+
   const handleExportPDF = async () => {
     if (exportingRef.current) return; // ignore double taps
     exportingRef.current = true;
@@ -94,18 +100,16 @@ const Calculator = () => {
     gridRef.current.api.stopEditing();
     blankRow.settle(true);
     const rowData = getRowData(gridRef.current.api);
-    const { pdfFilename, docDefinition } = buildBillPdf(
-      {
-        ...state,
-        rowData,
-        ...calculateBill(rowData, state),
-        taxEstimated: isTaxEstimated(state),
-        tipPercentage: toNumber(state.tip),
-        contributors: joinNames(state.people),
-        splitDivisor: evenSplitCount(state.people, state.splitDivisor),
-      },
-      new Date()
-    );
+    const snapshot = {
+      ...state,
+      rowData,
+      ...calculateBill(rowData, state),
+      taxEstimated: isTaxEstimated(state),
+      tipPercentage: toNumber(state.tip),
+      splitDivisor: evenSplitCount(state.people, state.splitDivisor),
+    };
+    const now = new Date();
+    const build = () => buildBillPdf(snapshot, now);
 
     try {
       let pdfMake;
@@ -117,7 +121,12 @@ const Calculator = () => {
         );
         return;
       }
-      pdfMake.createPdf(docDefinition).download(pdfFilename);
+      await deliverPdf({
+        pdfMake,
+        makeDefinition: () => build().docDefinition,
+        filename: build().pdfFilename,
+        share: sharing,
+      });
     } finally {
       exportingRef.current = false;
     }
@@ -670,6 +679,7 @@ const Calculator = () => {
           estimated={isTaxEstimated(state)}
           ready={state.loaded}
           onExport={handleExportPDF}
+          share={sharing}
         />
         {ReceiptSheet && (
           <ReceiptSheet

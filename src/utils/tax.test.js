@@ -216,11 +216,11 @@ test.each([
   const { docDefinition } = buildBillPdf(
     {
       ...emptyBill,
-      ...calculateBill(rowData, start),
+      ...calculateBill(rowData, { ...start, taxPercentage: 8 }),
       taxEstimated,
     },
     new Date(2026, 0, 1)
   );
-  const totals = docDefinition.content.find((part) => part.columns?.[1].table);
-  expect(totals.columns[1].table.body[3][0]).toBe(label);
+  const totals = docDefinition.content[docDefinition.content.length - 1];
+  expect(totals.table.body.map(([cell]) => cell)).toContain(label);
 });

@@ -3,8 +3,8 @@ import Button from "@mui/material/Button";
 import { formatMoney } from "../../utils/money";
 import { keepCellOpen } from "../../utils/keepCellOpen";
 
-// The total and Export PDF, always in reach
-const BottomBar = ({ total, estimated, ready, onExport }) => {
+// The total and the PDF button, always in reach
+const BottomBar = ({ total, estimated, ready, onExport, share }) => {
   const label = estimated ? "Estimated total" : "Total";
   const amount = formatMoney(total);
   const message = `${label} ${amount}`;
@@ -37,7 +37,7 @@ const BottomBar = ({ total, estimated, ready, onExport }) => {
           onMouseDown={keepCellOpen}
           onClick={onExport}
         >
-          Export PDF
+          {share ? "Share PDF" : "Export PDF"}
         </Button>
         <p className="visually-hidden" aria-live="polite">
           {announcement}

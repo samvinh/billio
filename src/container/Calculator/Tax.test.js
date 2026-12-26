@@ -200,9 +200,11 @@ test("the exported PDF says the tax is estimated", async () => {
   await act(async () =>
     fireEvent.click(screen.getByRole("button", { name: "Export PDF" }))
   );
-  expect(JSON.stringify(createPdf.mock.calls[0][0])).toContain(
-    '["Tax (estimated)","$8.13"]'
-  );
+  const { content } = createPdf.mock.calls[0][0];
+  expect(content[content.length - 1].table.body).toContainEqual([
+    "Tax (estimated)",
+    expect.objectContaining({ text: "$8.13" }),
+  ]);
 });
 
 // Type key by key, the way the field sees it

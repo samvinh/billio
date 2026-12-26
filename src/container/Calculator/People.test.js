@@ -260,8 +260,8 @@ test("puts the names and matching totals on the PDF", async () => {
   await act(async () => fireEvent.click(button("Export PDF")));
 
   const text = JSON.stringify(createPdf.mock.calls[0][0]);
-  expect(text).toContain("Alex, Bo, Cy");
-  expect(text).toContain('["Tip","$6.00 (25.00%)"]');
+  expect(text).toContain("Bill with Alex, Bo and Cy");
+  expect(text).toContain("Tip (25%)");
   // The people's own section takes the place of the split rows
   expect(text).not.toContain("Split 3-ways");
   expect(text).toContain("Who owes what");
@@ -286,9 +286,11 @@ test.each(["false", "true"])(
     await act(async () => fireEvent.click(button("Export PDF")));
 
     const { content } = createPdf.mock.calls[0][0];
-    const body = content[content.length - 1].table.body;
-    expect(body.slice(2, -1).map((row) => row[5].text)).toEqual(owed());
-    expect(JSON.stringify(body).includes("Pizza")).toBe(
+    const blocks = content[1].table.body.slice(1);
+    expect(blocks.map(([cell]) => cell.stack[0].columns[1].text)).toEqual(
+      owed()
+    );
+    expect(JSON.stringify(content[1]).includes("Pizza")).toBe(
       showItemCosts === "true"
     );
   }
