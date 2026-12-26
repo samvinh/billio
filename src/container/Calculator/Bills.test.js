@@ -213,6 +213,80 @@ test("says so in the list when a copy can't be saved", async () => {
   expect(listed()).toEqual(["Lunch"]);
 });
 
+const question =
+  "This bill isn't saved on this device. Leave it anyway? You'll lose it.";
+
+// Two bills saved, "Lunch" open, and then no room to save its new name
+const unsaved = async () => {
+  await load(old);
+  await tap("Bills");
+  await tap("Copy Lunch");
+  await close();
+  const full = failListSaves();
+  rename("Changed");
+  await tap("Bills");
+  return full;
+};
+
+const tapRow = async (title) => {
+  fireEvent.click(screen.getByText(title, { selector: ".bill-title" }));
+  await settle();
+};
+
+test.each([
+  ["a new bill", () => tap("+ New bill")],
+  ["another bill", () => tapRow("Lunch copy")],
+])("asks before %s replaces an unsaved one", async (_, leave) => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+  await unsaved();
+  const id = window.localStorage.getItem("currentBillId");
+  await leave();
+  expect(confirm).toHaveBeenCalledWith(question);
+  screen.getByRole("dialog");
+  expect(window.localStorage.getItem("currentBillId")).toBe(id);
+  confirm.mockReturnValue(true);
+  await leave();
+  expect(window.localStorage.getItem("currentBillId")).not.toBe(id);
+});
+
+test("doesn't ask when the open bill is tapped", async () => {
+  const confirm = jest.spyOn(window, "confirm");
+  await unsaved();
+  await openRow("Lunch");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(name().value).toBe("Changed");
+});
+
+test("doesn't ask once there's room again", async () => {
+  const confirm = jest.spyOn(window, "confirm");
+  const full = await unsaved();
+  full.mockRestore();
+  await tap("+ New bill");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(titles().sort()).toEqual(["Changed", "Lunch copy"]);
+});
+
+test("doesn't ask after only a copy failed", async () => {
+  const confirm = jest.spyOn(window, "confirm");
+  await load(old);
+  await tap("Bills");
+  failListSaves();
+  await tap("Copy Lunch");
+  screen.getByRole("alert");
+  await tap("+ New bill");
+  expect(confirm).not.toHaveBeenCalled();
+  expect(name().value).toBe("");
+});
+
+test("doesn't ask about a blank bill", async () => {
+  const confirm = jest.spyOn(window, "confirm");
+  await load();
+  failListSaves();
+  await tap("Bills");
+  await tap("+ New bill");
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 test("doesn't let part-written keys replace a saved bill", async () => {
   const view = await load(old);
   const set = Storage.prototype.setItem;

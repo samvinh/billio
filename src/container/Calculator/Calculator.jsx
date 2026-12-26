@@ -58,6 +58,7 @@ import { canSharePdf, deliverPdf } from "../../utils/sharePdf";
 import { splitMessage } from "../../utils/splitMessage";
 import {
   duplicateBill,
+  isBlank,
   loadBills,
   newBillId,
   removeBill,
@@ -452,7 +453,24 @@ const Calculator = () => {
     setBillsOpen(true);
   };
 
+  // Another bill replaces the one on screen, so ask if that one isn't saved.
+  // Saving again answers that, and works once there's room.
+  const mayLeave = () => {
+    const rowData = getRowData(gridRef.current.api);
+    const current = { ...state, rowData };
+    const ok = persist(state.billId, current);
+    setSaveFailed(!ok);
+    return (
+      ok ||
+      isBlank(current) ||
+      window.confirm(
+        "This bill isn't saved on this device. Leave it anyway? You'll lose it."
+      )
+    );
+  };
+
   const newBill = () => {
+    if (!mayLeave()) return;
     showBill(newBillId(), blankBill());
     setBillsOpen(false);
   };
@@ -461,7 +479,10 @@ const Calculator = () => {
     const list = loadBills();
     const entry = list.find((other) => other.id === id);
     if (!entry) return setBills(list); // deleted in another tab
-    if (id !== state.billId) showBill(id, entry.bill);
+    if (id !== state.billId) {
+      if (!mayLeave()) return;
+      showBill(id, entry.bill);
+    }
     setBillsOpen(false);
   };
 
