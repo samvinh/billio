@@ -3,7 +3,7 @@ import { formatMoney } from "./money";
 
 export const TEAL = "#0b6b5f";
 export const GRAY = "#54635d";
-const LINE = "#dde5e2";
+export const LINE = "#dde5e2";
 
 export const isZero = (dollars) => Math.round(dollars * 100) === 0;
 
@@ -40,7 +40,7 @@ export const amountLine = (label, amount, style) => ({
 
 // Thin lines between rows, and none around them. The heading is a header row,
 // so it never ends a page on its own.
-export const section = (heading, rows, { keepRows = true } = {}) => {
+export const section = (heading, rows, { keepRows = true, pad = 7 } = {}) => {
   const columns = rows[0].length;
   return {
     table: {
@@ -61,8 +61,8 @@ export const section = (heading, rows, { keepRows = true } = {}) => {
       hLineColor: () => LINE,
       paddingLeft: (i) => (i ? 12 : 0),
       paddingRight: () => 0,
-      paddingTop: () => 7,
-      paddingBottom: () => 7,
+      paddingTop: () => pad,
+      paddingBottom: () => pad,
     },
     margin: [0, 0, 0, 18],
   };

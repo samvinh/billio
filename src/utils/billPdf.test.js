@@ -31,14 +31,25 @@ const table = (change, heading) =>
   )?.table;
 const banner = (change) =>
   words(build(change).docDefinition.content[0].table.body[0][0]);
-const totals = (change) => {
-  const { content } = build(change).docDefinition;
-  return content[content.length - 1].table.body.map((row) => row.map(words));
+// Every totals block, wherever it sits
+const findTotals = (node) => {
+  if (Array.isArray(node)) return node.flatMap(findTotals);
+  if (!node || typeof node !== "object") return [];
+  const body = node.table?.body;
+  if (body && body.some((row) => words(row[0]) === "Total")) {
+    return [body.map((row) => row.map(words))];
+  }
+  return findTotals([body, node.stack].filter(Boolean));
 };
-const items = (change) =>
-  table(change, "The bill")
+const allTotals = (change) => findTotals(build(change).docDefinition.content);
+const totals = (change) => allTotals(change).slice(-1)[0];
+// The item rows under a heading, with those kept beside the totals
+const itemRows = (change, heading) =>
+  table(change, heading)
     .body.slice(1)
-    .map((row) => row.map(words));
+    .flatMap((row) => (row[0].stack ? row[0].stack[0].table.body : [row]));
+const items = (change) =>
+  itemRows(change, "The bill").map((row) => row.map(words));
 // Each block of "Who owes what" as its lines
 const owed = (change) =>
   table(change, "Who owes what")
@@ -89,10 +100,10 @@ test("shows a quantity only when it isn't 1", () => {
   ];
   expect(items({ rowData })).toEqual([
     ["Pizza", "$10.00"],
-    ["Tea / 3 × $7.00", "$21.00"],
-    ["Unnamed item / 1.5 × $2.00", "$3.00"],
-    ["Ham / 0.3 × $10.00", "$3.00"],
-    ["Gone / 0 × $4.00", "$0.00"],
+    ["Tea   3 × $7.00", "$21.00"],
+    ["Unnamed item   1.5 × $2.00", "$3.00"],
+    ["Ham   0.3 × $10.00", "$3.00"],
+    ["Gone   0 × $4.00", "$0.00"],
     ["Coupon", "-$5.00"],
     ["Half", "$1.01"],
   ]);
@@ -185,33 +196,134 @@ describe("who owes what", () => {
     splitMode: "item",
   };
 
-  test("shows only names and amounts in even mode", () => {
-    expect(owed({ ...shared, splitMode: "even", showItemCosts: true })).toEqual(
-      [["Alex $19.54"], ["Bo $19.53"], ["Cy $19.53"]]
+  // The footer of each page, as if the details started on page `start`
+  const footers = (change, start) => {
+    const { content, footer } = build(change).docDefinition;
+    content[3].table.body[0][0].positions = [{ pageNumber: start }];
+    return Array.from({ length: start + 1 }, (_, i) => words(footer(i + 1) || ""));
+  };
+  // Every person's block, left to right and then down
+  const each = (change) =>
+    table(change, "Each person's items")
+      .body.slice(1)
+      .flat()
+      .filter(Boolean)
+      .map((cell) => cell.stack.map(words));
+
+  test("shows only names and amounts in even mode, with no details", () => {
+    const change = { ...shared, splitMode: "even", showItemCosts: true };
+    expect(owed(change)).toEqual([
+      ["Alex $19.54"],
+      ["Bo $19.53"],
+      ["Cy $19.53"],
+    ]);
+    expect(build(change).docDefinition.footer).toBe(undefined);
+    expect(itemRows(change, "The bill")).toHaveLength(3);
+    expect(table(change, "Each person's items")).toBe(undefined);
+    expect(allTotals(change)).toHaveLength(1);
+    expect(JSON.stringify(build(change).docDefinition)).not.toContain(
+      "pageBreak"
     );
   });
 
-  test("starts with an Items line when item costs are off", () => {
-    expect(owed(shared)[0]).toEqual([
-      "Alex $14.85",
-      "Items $12.67",
-      "Discount -$1.27",
-      "Tax $0.91",
-      "Tip $2.54",
+  test("has a summary with no items on page 1", () => {
+    const { content } = build(shared).docDefinition;
+    const first = content.slice(0, 3); // band, names, totals
+    expect(owed(shared)).toEqual([
+      ["Alex $14.85"],
+      ["Bo $28.91"],
+      ["Cy $14.84"],
     ]);
-    expect(JSON.stringify(table(shared, "Who owes what"))).not.toContain(
-      "Pizza"
+    ["Pizza", "Salad", "Wine"].forEach((name) =>
+      expect(JSON.stringify(first)).not.toContain(name)
     );
+    expect(content[3].pageBreak).toBe("before");
   });
 
-  test("lists each person's items when item costs are on", () => {
-    const [alex, bo] = owed({ ...shared, showItemCosts: true });
-    expect(alex.slice(1, 4)).toEqual([
-      "Pizza, 1/3 $6.67",
-      "Wine, 1/3 $6.00",
-      "Discount -$1.27",
+  test("notes the details at the foot of the summary's last page", () => {
+    const note = "Details on the next page";
+    expect(footers(shared, 2)).toEqual([note, "", ""]);
+    expect(footers(shared, 3)).toEqual(["", note, "", ""]);
+  });
+
+  test.each([true, false])(
+    "lists each person's items with the switch %s",
+    (showItemCosts) => {
+      const [alex, bo] = each({ ...shared, showItemCosts });
+      expect(alex).toEqual([
+        "Alex $14.85",
+        "Pizza, 1/3 $6.67",
+        "Wine, 1/3 $6.00",
+        "Discount -$1.27",
+        "Tax $0.91",
+        "Tip $2.54",
+      ]);
+      expect(bo[2]).toBe("Salad $12.00");
+    }
+  );
+
+  test("ends the full bill with the same totals as page 1", () => {
+    const [first, again, ...more] = allTotals(shared);
+    expect(more).toEqual([]);
+    expect(again).toEqual(first);
+    expect(totals(shared)).toEqual(first);
+    expect(first.map(([label]) => label)).toEqual([
+      "Subtotal",
+      "Discount",
+      "Tax",
+      "Tip",
+      "Total",
     ]);
-    expect(bo[2]).toBe("Salad $12.00");
+    expect(itemRows(shared, "The full bill")).toHaveLength(3);
+  });
+
+  test("puts people side by side, in reading order", () => {
+    const [heading, ...rows] = table(shared, "Each person's items").body;
+    expect(words(heading[0])).toBe("Each person's items");
+    expect(
+      rows.map((row) =>
+        row.map((cell) => words(cell && cell.stack[0]).split(" ")[0])
+      )
+    ).toEqual([
+      ["Alex", "Bo"],
+      ["Cy", ""],
+    ]);
+  });
+
+  test("uses one column when an amount is too long for half a page", () => {
+    const widths = (price) => {
+      const rows = [{ ...pizza, price }];
+      const change = {
+        ...shared,
+        ...calculateBill(rows, options),
+        rowData: rows,
+      };
+      return table(change, "Each person's items").widths;
+    };
+    expect(widths(9000000)).toEqual(["*", "*"]);
+    expect(widths(9000000000)).toEqual(["*"]);
+  });
+
+  test("keeps the last items in one row with the totals", () => {
+    const body = table(shared, "The full bill").body;
+    const [kept, totalsBlock] = body[body.length - 1][0].stack;
+    expect(kept.table.body).toHaveLength(3);
+    expect(findTotals(totalsBlock)).toHaveLength(1);
+  });
+
+  test("tightens page 1 for a big group, up to a point", () => {
+    const space = (count) =>
+      build({
+        ...shared,
+        people: Array.from({ length: count }, (_, i) => ({
+          id: `${i}`,
+          name: `P${i}`,
+        })),
+      }).docDefinition.content[1].layout.paddingTop();
+    expect([4, 9, 17, 30].map(space)).toEqual([7, 7, 7, 7]);
+    expect(space(14)).toBeLessThan(7);
+    expect(space(16)).toBeLessThan(space(14));
+    expect(space(16)).toBeGreaterThanOrEqual(1.5);
   });
 
   test("says when someone had no items, with no zero lines", () => {
@@ -220,13 +332,8 @@ describe("who owes what", () => {
       ...shared,
       ...calculateBill(only, options),
       rowData: only,
-      showItemCosts: true,
     };
-    expect(owed(change)[1]).toEqual(["Bo $0.00", "No items"]);
-    expect(owed({ ...change, showItemCosts: false })[1]).toEqual([
-      "Bo $0.00",
-      "Items $0.00",
-    ]);
+    expect(each(change)[1]).toEqual(["Bo $0.00", "No items"]);
   });
 
   test("replaces the split rows", () => {
@@ -235,7 +342,7 @@ describe("who owes what", () => {
     );
   });
 
-  test("carries a long list on, losing nothing", () => {
+  test("carries a long list on in its own column, losing nothing", () => {
     const many = Array.from({ length: 90 }, (_, i) => ({
       id: `${i}`,
       qty: 1,
@@ -248,7 +355,7 @@ describe("who owes what", () => {
       rowData: many,
       showItemCosts: true,
     };
-    const blocks = owed(change).filter((block) => /^Alex/.test(block[0]));
+    const blocks = each(change).filter((block) => /^Alex/.test(block[0]));
     expect(blocks.map((block) => block[0])).toEqual([
       expect.stringMatching(/^Alex \$/),
       "Alex (continued)",
@@ -256,32 +363,22 @@ describe("who owes what", () => {
     ]);
     const lines = blocks.flatMap((block) => block.slice(1));
     expect(lines.filter((line) => line.startsWith("Tea"))).toHaveLength(90);
+    table(change, "Each person's items")
+      .body.slice(1)
+      .forEach((row) => expect(words(row[0].stack?.[0])).toMatch(/^(Alex|Cy)/));
     expect(lines.slice(-3).map((line) => line.split(" ")[0])).toEqual([
       "Discount",
       "Tax",
       "Tip",
     ]);
-    expect(table(change, "Who owes what").dontBreakRows).toBe(true);
-  });
-
-  test("starts a long first block under a tall title", () => {
-    const many = Array.from({ length: 90 }, (_, i) => ({
-      id: `${i}`,
-      qty: 1,
-      name: "Tea",
-      price: 1,
-    }));
-    const change = { ...shared, rowData: many, showItemCosts: true };
-    const [short] = owed(change);
-    const [tall] = owed({ ...change, billName: "Long name ".repeat(12) });
-    expect(tall.length).toBeLessThan(short.length);
+    expect(table(change, "Each person's items").dontBreakRows).toBe(true);
   });
 
   test("only lets rows split when one item is too long for a page", () => {
     const rows = [{ ...pizza, name: "Very long name ".repeat(150) }];
     const change = { ...shared, rowData: rows, showItemCosts: true };
-    expect(table(change, "Who owes what").dontBreakRows).toBe(false);
-    expect(table(change, "The bill").dontBreakRows).toBe(false);
+    expect(table(change, "Each person's items").dontBreakRows).toBe(false);
+    expect(table(change, "The full bill").dontBreakRows).toBe(false);
   });
 
   test("lets very long words break", () => {
@@ -291,9 +388,12 @@ describe("who owes what", () => {
       billName: long,
       people: [{ id: "a", name: long }, people[1]],
     };
-    const broken = Array(3).fill("x".repeat(10)).join("\u200B");
+    // Half-width columns break sooner
+    const broken = (piece, times) =>
+      Array(times).fill("x".repeat(piece)).join("\u200B");
     const text = JSON.stringify(build(change).docDefinition.content);
-    expect(text.split(broken)).toHaveLength(3);
+    expect(text.split(broken(10, 3))).toHaveLength(3); // band, summary
+    expect(text).toContain(`${broken(8, 3)}\u200Bxxxxxx`); // details
   });
 
   test("lines always add up to the amount owed", () => {
@@ -334,9 +434,13 @@ describe("who owes what", () => {
         bill: amounts,
         splitMode,
       });
-      const blocks = owed(change);
+      const summary = owed(change);
+      const blocks = splitMode === "item" ? each(change) : summary;
       // Small bills, so nobody's block carries on
       expect(blocks).toHaveLength(group.length);
+      expect(summary).toEqual(blocks.map(([heading]) => [heading]));
+      const [first, again = first] = allTotals(change);
+      expect(again).toEqual(first);
       blocks.forEach(([heading, ...lines], i) => {
         expect(heading.startsWith(`Person ${i} `)).toBe(true);
         expect(amountAt(heading)).toBe(Math.round(shares[i].total * 100));

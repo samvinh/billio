@@ -290,8 +290,9 @@ test.each(["false", "true"])(
     expect(blocks.map(([cell]) => cell.stack[0].columns[1].text)).toEqual(
       owed()
     );
-    expect(JSON.stringify(content[1]).includes("Pizza")).toBe(
-      showItemCosts === "true"
-    );
+    // Page 1 is amounts only; the items follow, whatever the switch says
+    expect(JSON.stringify(content[1])).not.toContain("Pizza");
+    expect(content[3].pageBreak).toBe("before");
+    expect(JSON.stringify(content[3])).toContain("Pizza");
   }
 );
