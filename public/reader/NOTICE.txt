@@ -1,0 +1,11 @@
+The files that read receipt photos in the browser.
+
+PP-OCRv6_tiny_det.onnx  (finds text)   Apache-2.0, PaddlePaddle
+  https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx  revision 2ba1506c03
+en_PP-OCRv5_mobile_rec.onnx, en_dict.json  (reads it)   Apache-2.0, PaddlePaddle
+  https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx  revision 3fafbc3b5d
+ort-*/  ONNX Runtime Web, MIT, Microsoft. Copied from the onnxruntime-web
+  package by scripts/copy-reader.js.
+
+193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8  PP-OCRv6_tiny_det.onnx
+b5f833dfc5d0eb71da397b4efa06ebeee9b431b690a47d6af40d77d8eabc557f  en_PP-OCRv5_mobile_rec.onnx

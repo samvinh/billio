@@ -13,6 +13,7 @@
     "ag-grid-community": "^32.1.0",
     "ag-grid-react": "^32.1.0",
     "date-fns": "^3.6.0",
+    "onnxruntime-web": "1.22.0",
     "pdfmake": "^0.2.12",
     "react": "^18.2.0",
     "react-device-detect": "^2.2.3",
@@ -21,6 +22,8 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
+    "prestart": "node scripts/copy-reader.js",
+    "prebuild": "node scripts/copy-reader.js",
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",

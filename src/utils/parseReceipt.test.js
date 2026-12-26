@@ -653,3 +653,20 @@ describe("large bills and unit prices", () => {
     expect(got.items.map((i) => i.total)).toEqual([3.5, 2]);
   });
 });
+
+test("doesn't take a priced line under the total for an item", () => {
+  expect(
+    read(
+      "Soup 5.00",
+      "Pie 7.00",
+      "Subtotal 12.00",
+      "Tax 1.00",
+      "Total 13.00",
+      "Cardd 13.00"
+    )
+  ).toMatchObject({
+    items: [{ name: "Soup" }, { name: "Pie" }],
+    total: 13,
+    problems: [],
+  });
+});

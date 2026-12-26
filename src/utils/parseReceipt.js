@@ -270,8 +270,17 @@ export const parseReceipt = (text) => {
   const { subtotal, total, charges = [], fix, after } = answer;
 
   // Item prices: the ones before the totals, and every price on a name's line
+  // With items above the subtotal, a priced line under the total isn't one:
+  // "Total Savings", or a card payment
+  const closed =
+    subtotal &&
+    total &&
+    !answer.guessed &&
+    values.some((v) => v.owned && v.at < subtotal.at);
   const prices = values.filter(
-    (v) => answer.items.includes(v) || (v.owned && ![total, after].includes(v))
+    (v) =>
+      answer.items.includes(v) ||
+      (v.owned && ![total, after].includes(v) && !(closed && v.at > total.at))
   );
   const area = itemArea(tokens);
   const aside = discountsWithoutNames(area, prices, fix);

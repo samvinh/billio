@@ -21,3 +21,6 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# the photo reader engine, copied from node_modules
+/public/reader/ort-*/
