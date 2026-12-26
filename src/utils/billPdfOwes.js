@@ -1,28 +1,35 @@
-// The "Who owes what" part of the exported PDF, matching what the screen shows
+// Who owes what in the exported PDF, matching what the screen shows: the
+// amounts, and by item what each one is made of
 import {
   GRAY,
+  LINE,
   amountLine,
   breakable,
   isZero,
   lineCount,
   section,
 } from "./billPdfParts";
+import { formatMoney } from "./money";
 import { summarizeSplit } from "./splitView";
 
 // A row can't split across pages, and pdfmake loses what doesn't fit on one, so
 // a long block carries on in another row
 const MAX_ROW_LINES = 34;
-const LINE_EMS = 30; // the narrowest the item names get, in font sizes
+// The narrowest the item names get, in font sizes
+const COLUMN = { emsPerLine: 11, longest: 12, piece: 8 };
+const FULL_WIDTH = { emsPerLine: 30, longest: 16, piece: 10 };
+const COLUMN_GAP = 24;
+const LONGEST_AMOUNT = 13; // characters that still fit in half a page
 
-const small = { color: GRAY, fontSize: 13, margin: [0, 3, 0, 0] };
+const small = { color: GRAY, fontSize: 13, lineHeight: 0.9 };
 
-// The smaller lines under a person's amount. By item they add up to it.
-const details = (share, showItemCosts) => {
+// The smaller lines under a person's amount. They add up to it.
+const details = (share, { emsPerLine, longest, piece }) => {
   const items = share.items.map((item) => ({
-    lines: lineCount(item.name, LINE_EMS),
+    lines: lineCount(item.name, emsPerLine),
     node: amountLine(
       [
-        breakable(item.name),
+        breakable(item.name, longest, piece),
         ...(item.sharedWith > 1
           ? [{ text: `, 1/${item.sharedWith}`, noWrap: true }]
           : []),
@@ -36,9 +43,6 @@ const details = (share, showItemCosts) => {
     node: amountLine(label, amount, small),
   });
 
-  let first = [one("Items", share.subtotal)];
-  if (showItemCosts) first = items.length ? items : [one("No items")];
-
   const rest = [
     ["Discount", -share.discount],
     ["Tax", share.tax],
@@ -48,17 +52,15 @@ const details = (share, showItemCosts) => {
     .filter(([, amount]) => !isZero(amount))
     .map(([label, amount]) => one(label, amount));
 
-  return [...first, ...rest];
+  return [...(items.length ? items : [one("No items")]), ...rest];
 };
 
-// A block too long for one page anyway starts in the room under the band
-const chunk = (lines, room) => {
-  const long = lines.reduce((sum, line) => sum + line.lines, 0) > MAX_ROW_LINES;
+// A long block carries on in further rows
+const chunk = (lines) => {
   const chunks = [[]];
   let count = 0;
   lines.forEach((line) => {
-    const max = long && chunks.length === 1 ? room : MAX_ROW_LINES;
-    if (count > 0 && count + line.lines > max) {
+    if (count > 0 && count + line.lines > MAX_ROW_LINES) {
       chunks.push([]);
       count = 0;
     }
@@ -68,41 +70,94 @@ const chunk = (lines, room) => {
   return chunks;
 };
 
-// One person's rows: their name and amount, then what it is made of
-const personRows = (share, lines, room) =>
-  chunk(lines, room).map((part, index) => {
-    const name = breakable(share.name);
+// One person's blocks: their name and amount, then what it is made of
+const personBlocks = (share, lines, { longest, piece }) =>
+  chunk(lines).map((part, index) => {
+    const name = breakable(share.name, longest, piece);
     const heading =
       index === 0
         ? amountLine(name, share.total, { bold: true, fontSize: 17 })
         : { text: `${name} (continued)`, bold: true, fontSize: 17 };
-    return [{ stack: [heading, ...part.map((line) => line.node)] }];
+    return { stack: [heading, ...part.map((line) => line.node)] };
   });
 
-// The section's content, or nothing for fewer than two people. firstRoom is
-// how many lines fit on page 1.
-export const whoOwesWhat = (bill, firstRoom = MAX_ROW_LINES) => {
-  const { rowData, people, splitMode, showItemCosts } = bill;
-  if (people.length < 2) return [];
+// One enormous name can't fit a page, so then rows have to be able to split
+const isOversized = (lines) => lines.some((line) => line.lines > MAX_ROW_LINES);
 
-  const { shares } = summarizeSplit({ rowData, people, bill, splitMode });
-  const blocks = shares.map((share) => ({
-    share,
-    lines: splitMode === "item" ? details(share, showItemCosts) : [],
-  }));
+const sharesOf = ({ rowData, people, splitMode }, bill) =>
+  summarizeSplit({ rowData, people, bill, splitMode }).shares;
 
-  // One enormous name can't fit a page, so then rows have to be able to split
-  const oversized = blocks.some((block) =>
-    block.lines.some((line) => line.lines > MAX_ROW_LINES)
+// Names and amounts, or nothing for fewer than two people. pad is the space
+// above and below each.
+export const whoOwesWhat = (bill, pad) => {
+  if (bill.people.length < 2) return [];
+  const rows = sharesOf(bill, bill).flatMap((share) =>
+    personBlocks(share, [], FULL_WIDTH).map((block) => [block])
   );
+  return [section("Who owes what", rows, { pad })];
+};
 
-  return [
-    section(
-      "Who owes what",
-      blocks.flatMap(({ share, lines }, index) =>
-        personRows(share, lines, index ? MAX_ROW_LINES : firstRoom)
-      ),
-      { keepRows: !oversized }
-    ),
-  ];
+const amountsFit = (share) =>
+  [
+    share.total,
+    share.discount,
+    share.tax,
+    share.fees,
+    share.tip,
+    ...share.items.map((item) => item.amount),
+  ].every((amount) => formatMoney(amount || 0).length <= LONGEST_AMOUNT);
+
+// By item: each person's items, then their part of the discount, tax and so on.
+// People sit side by side, unless an amount is too long for half a page.
+export const eachPersonsItems = (bill) => {
+  const shares = sharesOf(bill, bill);
+  const columns = shares.every(amountsFit) ? 2 : 1;
+  const width = columns === 2 ? COLUMN : FULL_WIDTH;
+  const people = shares.map((share) => {
+    const lines = details(share, width);
+    return {
+      blocks: personBlocks(share, lines, width),
+      oversized: isOversized(lines),
+    };
+  });
+
+  // A pair shares a row, and whoever runs long carries on in their own column
+  const rows = [];
+  for (let i = 0; i < people.length; i += columns) {
+    const pair = people.slice(i, i + columns);
+    const depth = Math.max(...pair.map((person) => person.blocks.length));
+    for (let part = 0; part < depth; part++) {
+      rows.push(
+        Array.from(
+          { length: columns },
+          (_, column) => pair[column]?.blocks[part] ?? ""
+        )
+      );
+    }
+  }
+
+  const heading = { text: "Each person's items", style: "heading" };
+  return {
+    table: {
+      headerRows: 1,
+      keepWithHeaderRows: 1,
+      dontBreakRows: !people.some((person) => person.oversized),
+      widths: Array(columns).fill("*"),
+      body: [
+        columns === 1 ? [heading] : [{ ...heading, colSpan: 2 }, ""],
+        ...rows,
+      ],
+    },
+    layout: {
+      // Above each row of people
+      hLineWidth: (i, node) => (i && i < node.table.body.length ? 0.75 : 0),
+      vLineWidth: () => 0,
+      hLineColor: () => LINE,
+      paddingLeft: (i) => (i ? COLUMN_GAP : 0),
+      paddingRight: () => 0,
+      paddingTop: () => 3,
+      paddingBottom: () => 3,
+    },
+    margin: [0, 0, 0, 6],
+  };
 };

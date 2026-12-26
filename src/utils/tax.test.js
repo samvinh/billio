@@ -221,6 +221,5 @@ test.each([
     },
     new Date(2026, 0, 1)
   );
-  const totals = docDefinition.content[docDefinition.content.length - 1];
-  expect(totals.table.body.map(([cell]) => cell)).toContain(label);
+  expect(JSON.stringify(docDefinition.content)).toContain(`"${label}"`);
 });
