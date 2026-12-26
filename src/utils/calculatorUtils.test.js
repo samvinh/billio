@@ -1,4 +1,5 @@
 import {
+  calculateBill,
   calculateDiscount,
   calculatePercentageTip,
   calculateSplitShares,
@@ -9,6 +10,7 @@ import {
   describeShare,
   emptyBill,
   getRowData,
+  lineTotalCents,
   parseCellNumber,
   parseNumberInput,
   parseSavedRows,
@@ -135,6 +137,90 @@ describe("calculateSubtotal", () => {
         { qty: NaN, price: 5 },
       ])
     ).toBe(10);
+  });
+});
+
+describe("lineTotalCents", () => {
+  test.each([
+    [1, 1.005, 101],
+    [1.15, 3, 345],
+    [1, 2.675, 268],
+    [1.5, 0.01, 2],
+    [1, -1.005, -101],
+    [-1.15, 3, -345],
+    [1, 10000000, 1000000000],
+    ["2", "3.5", 700],
+    [0, 5, 0],
+    [1, -0.001, 0],
+    [-1, 0, 0],
+  ])("rounds %p x %p to %p cents", (qty, price, cents) => {
+    expect(lineTotalCents({ qty, price })).toBe(cents); // toBe rejects -0
+  });
+
+  test.each([undefined, null, "", " ", "abc", NaN, Infinity, true])(
+    "can't count a row with %p",
+    (value) => {
+      expect(lineTotalCents({ qty: value, price: 5 })).toBeNull();
+      expect(lineTotalCents({ qty: 1, price: value })).toBeNull();
+    }
+  );
+});
+
+test("calculateSubtotal rounds each line before adding", () => {
+  const row = { qty: 1, price: 1.005 };
+  expect(calculateSubtotal([row, row, row])).toBe(3.03);
+  expect(calculateSubtotal([{ qty: 1, price: 0.1 }, { qty: 1, price: 0.2 }]))
+    .toBe(0.3);
+});
+
+describe("calculateBill", () => {
+  const rows = [{ qty: 1, price: 50 }];
+
+  test("resolves both tip types to dollars", () => {
+    const options = { discountPercentage: 10, taxPercentage: 8 };
+    const bill = {
+      subtotal: 50,
+      discount: 5,
+      tax: 3.6,
+      tip: 10,
+      total: 58.6,
+    };
+    expect(
+      calculateBill(rows, { ...options, tip: 20, tipType: "percentage" })
+    ).toEqual(bill);
+    expect(
+      calculateBill(rows, { ...options, tip: "10", tipType: "absolute" })
+    ).toEqual(bill);
+  });
+
+  test("rounds a dollar tip to cents", () => {
+    expect(calculateBill(rows, { tip: 1.005 })).toMatchObject({
+      tip: 1.01,
+      total: 51.01,
+    });
+  });
+
+  test.each(["", "abc", undefined, NaN])("treats %p options as 0", (value) => {
+    expect(
+      calculateBill(rows, {
+        discountPercentage: value,
+        taxPercentage: value,
+        tip: value,
+        tipType: value,
+      })
+    ).toEqual({ subtotal: 50, discount: 0, tax: 0, tip: 0, total: 50 });
+  });
+
+  test("never returns -0", () => {
+    const bill = calculateBill([{ qty: 1, price: -0.01 }], {
+      discountPercentage: 10,
+      taxPercentage: 8,
+      tip: 10,
+      tipType: "percentage",
+    });
+    Object.values(bill).forEach((value) =>
+      expect(Object.is(value, -0)).toBe(false)
+    );
   });
 });
 
@@ -312,10 +398,14 @@ describe("handleClearData", () => {
     handleClearData(gridRef, setState)();
     expect(setState).toHaveBeenCalledWith(emptyBill);
     expect(emptyBill).toMatchObject({
-      discount: 0,
-      total: 0,
+      people: [],
+      splitMode: "even",
       tipType: "absolute",
     });
+    // Totals are worked out from the rows, and item costs are a preference
+    ["subtotal", "discount", "tax", "total", "showItemCosts"].forEach((key) =>
+      expect(emptyBill).not.toHaveProperty(key)
+    );
   });
 
   test("changes nothing when the user cancels", () => {
@@ -324,4 +414,63 @@ describe("handleClearData", () => {
     handleClearData(gridRef, setState)();
     expect(setState).not.toHaveBeenCalled();
   });
+});
+
+describe("half cents round away from zero", () => {
+  test("discount, tax, percentage tip and total", () => {
+    expect(calculateDiscount(2.01, 50)).toBe(1.01);
+    expect(calculateDiscount(1.15, 30)).toBe(0.35);
+    expect(calculateDiscount(-2.01, 50)).toBe(-1.01);
+    expect(calculateTax(2.01, 0, 50)).toBe(1.01);
+    expect(calculateTax(1000000.01, 999999, 50)).toBe(0.51);
+    expect(calculatePercentageTip(2.01, 50)).toBe(1.01);
+    expect(calculatePercentageTip(1.15, 30)).toBe(0.35);
+    expect(calculateTotal(0, 0, 0, 1.005)).toBe(1.01);
+  });
+
+  test("matches exact cent maths, and the parts add up to the total", () => {
+    const cents = (dollars) => Math.round(dollars * 100);
+    // whole numbers only, so the exact answer is easy to work out
+    const exact = (amount, percentage) =>
+      Math.floor((amount * percentage + 50) / 100);
+    const failures = [];
+    for (let amount = 1; amount <= 3000; amount++) {
+      [5, 15, 30, 50, 55].forEach((percentage) => {
+        const { subtotal, discount, tax, tip, total } = calculateBill(
+          [{ qty: 1, price: amount / 100 }],
+          {
+            discountPercentage: percentage,
+            taxPercentage: percentage,
+            tip: percentage,
+            tipType: "percentage",
+          }
+        );
+        if (
+          cents(discount) !== exact(amount, percentage) ||
+          cents(tip) !== exact(amount, percentage) ||
+          cents(tax) !== exact(amount - cents(discount), percentage) ||
+          cents(total) !==
+            cents(subtotal) - cents(discount) + cents(tax) + cents(tip)
+        ) {
+          failures.push([amount, percentage]);
+        }
+      });
+    }
+    expect(failures).toEqual([]);
+  });
+});
+
+test.each([
+  [["p1", "p2"], true],
+  [[], true],
+  ["p1", false],
+  [[1], false],
+  [["p1", null], false],
+  [{}, false],
+  [null, false],
+])("parseSavedRows with sharedBy %p keeps it: %p", (sharedBy, kept) => {
+  const row = { id: "a", qty: 1, price: 2 };
+  expect(parseSavedRows(JSON.stringify([{ ...row, sharedBy }]))).toEqual([
+    kept ? { ...row, sharedBy } : row,
+  ]);
 });

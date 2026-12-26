@@ -3,17 +3,14 @@
 // State for a bill with nothing entered
 export const emptyBill = {
   billName: "",
-  contributors: "",
+  people: [],
   rowData: [],
-  subtotal: 0,
   discountPercentage: 0,
-  discount: 0,
   taxPercentage: 0,
-  tax: 0,
   tip: 0,
   tipType: "absolute", // or 'percentage'
-  total: 0,
   splitDivisor: 1,
+  splitMode: "even", // or 'item'
 };
 
 // Convert a value to a number, using the fallback for empty or invalid values
@@ -47,6 +44,14 @@ export const withRowIds = (rowData) =>
 const isPlainObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+// Drop a sharedBy that isn't a list of person IDs
+const withValidSharedBy = (row) => {
+  const { sharedBy, ...rest } = row;
+  const isValid =
+    Array.isArray(sharedBy) && sharedBy.every((id) => typeof id === "string");
+  return sharedBy === undefined || isValid ? row : rest;
+};
+
 // Turn the saved rows string into usable rows, dropping anything broken
 export const parseSavedRows = (text) => {
   let rows;
@@ -55,7 +60,9 @@ export const parseSavedRows = (text) => {
   } catch {
     return [];
   }
-  return Array.isArray(rows) ? withRowIds(rows.filter(isPlainObject)) : [];
+  return Array.isArray(rows)
+    ? withRowIds(rows.filter(isPlainObject).map(withValidSharedBy))
+    : [];
 };
 
 export const getRowData = (api) => {
@@ -64,29 +71,51 @@ export const getRowData = (api) => {
   return rowData;
 };
 
-export const calculateSubtotal = (rowData) => {
-  return rowData.reduce(
-    (sum, { qty, price }) => (qty && price ? sum + qty * price : sum),
-    0
+// Round dollars to whole cents, halves away from zero. Trimming to 15 digits
+// first drops float error, so 1.005 is 101 cents and not 100.
+const toCents = (dollars) => {
+  const cents = Math.round(
+    Number((Math.abs(dollars) * 100).toPrecision(15))
   );
+  return dollars < 0 && cents ? -cents : cents; // never -0
 };
+
+// A percentage of a dollar amount, rounded to the cent. Working from whole
+// cents keeps half cents exact.
+const percentOf = (dollars, percentage) =>
+  toCents((toCents(dollars) * percentage) / 10000) / 100;
+
+// Numbers, or numeric strings from older saved rows; anything else is NaN
+const rowNumber = (value) =>
+  typeof value === "number" || (typeof value === "string" && value.trim())
+    ? Number(value)
+    : NaN;
+
+// A row's qty * price in whole cents, or null when the row can't be counted
+export const lineTotalCents = ({ qty, price }) => {
+  const line = rowNumber(qty) * rowNumber(price);
+  return Number.isFinite(line) ? toCents(line) : null;
+};
+
+export const calculateSubtotal = (rowData) =>
+  rowData.reduce((cents, row) => cents + (lineTotalCents(row) ?? 0), 0) / 100;
 
 export const calculateDiscount = (subtotal, discountPercentage) => {
   // 100% or more takes off exactly the subtotal
   if (discountPercentage >= 100) return subtotal;
 
-  return discountPercentage > 0
-    ? Math.round(subtotal * (discountPercentage / 100) * 100) / 100
-    : 0;
+  return discountPercentage > 0 ? percentOf(subtotal, discountPercentage) : 0;
 };
 
 export const calculateTax = (subtotal, discount, taxPercentage) => {
   const taxableAmount = subtotal - discount;
-  return Math.round(taxableAmount * (taxPercentage / 100) * 100) / 100;
+  return percentOf(taxableAmount, taxPercentage);
 };
 
 export const calculateTotal = (subtotal, discount, tax, tip) => {
-  return Math.round((subtotal - discount + tax + Number(tip)) * 100) / 100;
+  const cents =
+    toCents(subtotal) - toCents(discount) + toCents(tax) + toCents(Number(tip));
+  return cents / 100;
 };
 
 // Split a total into whole cents, grouping people who pay the same amount.
@@ -113,6 +142,24 @@ export const describeShare = ({ people, amount }) =>
   `${people} ${people === 1 ? "pays" : "pay"} $${amount.toFixed(2)}`;
 
 export const calculatePercentageTip = (subtotal, tipPercentage) => {
-  // subtotal * percentage is the tip in cents
-  return Math.round(subtotal * tipPercentage) / 100;
+  return percentOf(subtotal, tipPercentage);
+};
+
+// The whole bill in dollars, each part rounded to the cent
+export const calculateBill = (
+  rowData,
+  { discountPercentage, taxPercentage, tip, tipType } = {}
+) => {
+  const subtotal = calculateSubtotal(rowData);
+  const discount =
+    calculateDiscount(subtotal, toNumber(discountPercentage)) || 0;
+  const tax =
+    calculateTax(subtotal, discount, toNumber(taxPercentage)) || 0;
+  const tipAmount =
+    (tipType === "percentage"
+      ? calculatePercentageTip(subtotal, toNumber(tip))
+      : toCents(toNumber(tip)) / 100) || 0;
+  const total = calculateTotal(subtotal, discount, tax, tipAmount) || 0;
+
+  return { subtotal, discount, tax, tip: tipAmount, total };
 };

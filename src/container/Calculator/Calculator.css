@@ -37,9 +37,23 @@
   padding-right: 13px;
 }
 
+/* Wrapped names use text line spacing instead of the theme's row-high lines.
+   The padding keeps the first line level with Qty and Price, and a one-line row
+   at its usual height. Left alone while editing, so the editor is unchanged. */
+.ag-theme-alpine .name-cell:not(.ag-cell-inline-editing) {
+  line-height: 21px;
+  padding-top: calc(
+    (var(--ag-row-height) - var(--ag-row-border-width) - 21px) / 2
+  );
+  padding-bottom: calc(
+    (var(--ag-row-height) - var(--ag-row-border-width) - 21px) / 2
+  );
+}
+
+/* Tight padding leaves more of a narrow screen for names */
 @media screen and (max-width: 599px) {
   .ag-theme-alpine {
-    --ag-cell-horizontal-padding: 10px;
+    --ag-cell-horizontal-padding: 8px;
   }
 }
 
@@ -160,4 +174,144 @@
 .calculator-cost-breakdown {
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+.people-section {
+  margin: 16px 0 8px;
+}
+
+.people-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.people-chips li {
+  max-width: 100%;
+}
+
+/* Long names end in an ellipsis */
+.person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Splitting the bill */
+.split-section {
+  margin-top: 20px;
+}
+
+.split-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.split-list {
+  padding: 0;
+  list-style: none;
+}
+
+.had-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.had-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* A label on the left, which wraps, and an amount that's never cut */
+.money-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.money-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-line > :last-child {
+  white-space: nowrap;
+}
+
+.share-fraction {
+  color: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+
+.owes-person {
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.owes-section .owes-row {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  text-align: left;
+}
+
+.owes-section .owes-row.Mui-focusVisible {
+  outline: 2px solid #0b5c52;
+}
+
+.owes-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.owes-total {
+  white-space: nowrap;
+}
+
+.owes-details {
+  padding: 0 0 8px 12px;
+}
+
+.owes-details hr {
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid #c4c4c4;
+}
+
+.owes-person:last-child {
+  margin-bottom: 8px;
+}
+
+/* The section below the totals leaves the room for Export PDF instead */
+.options-results-container.has-owes .options-container,
+.options-results-container.has-owes .calculator-cost-breakdown {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* Leave room for the Export PDF button at the bottom on phones */
+@media screen and (max-width: 599px) {
+  .owes-section {
+    padding-bottom: 4em;
+  }
 }

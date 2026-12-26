@@ -32,7 +32,7 @@ export const columnDefs = [
     cellClass: "select-cell",
     onCellClicked: toggleRow,
   },
-  { ...numberColDef, field: "qty", minWidth: 56 },
+  { ...numberColDef, field: "qty", minWidth: 52 },
   {
     field: "name",
     flex: 3,
@@ -40,6 +40,7 @@ export const columnDefs = [
     wrapText: true,
     autoHeight: true,
     resizable: true,
+    cellClass: "name-cell",
   },
-  { ...numberColDef, field: "price", minWidth: 96 },
+  { ...numberColDef, field: "price", minWidth: 92 },
 ];

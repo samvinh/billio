@@ -1,10 +1,24 @@
 import { format } from "date-fns";
 import {
-  calculatePercentageTip,
   calculateSplitShares,
   describeShare,
+  lineTotalCents,
   toNumber,
 } from "./calculatorUtils";
+import { breakable, whoOwesWhat } from "./billPdfOwes";
+import { formatMoney } from "./money";
+
+// Positive amounts as they've always printed, negative ones as -$5.00
+const money = (dollars) =>
+  dollars < 0 ? formatMoney(dollars) : `$${dollars.toFixed(2)}`;
+
+// In the item table a minus sign mustn't wrap away from its amount
+const moneyCell = (dollars) =>
+  dollars < 0 ? { text: money(dollars), noWrap: true } : money(dollars);
+
+// The quantity as entered, without float noise
+const quantityText = (qty) =>
+  String(Number((isNaN(qty) ? 0 : toNumber(qty)).toPrecision(15)));
 
 // Rows listing who pays what, or none when the bill isn't split
 const splitRows = (total, splitDivisor) => {
@@ -12,24 +26,30 @@ const splitRows = (total, splitDivisor) => {
   const shares = calculateSplitShares(total, splitDivisor);
   return shares.map((share, index) => [
     index === 0 ? `Split ${splitDivisor}-ways` : "",
-    shares.length === 1 ? `$${share.amount.toFixed(2)}` : describeShare(share),
+    shares.length === 1
+      ? money(share.amount)
+      : describeShare(share).replace("$-", "-$"),
   ]);
 };
 
-// Build the exported PDF's file name and contents
+// Build the exported PDF's file name and contents. The amounts, tip included,
+// are dollars from calculateBill; tipPercentage is only shown.
 export const buildBillPdf = (bill, now) => {
   const {
     subtotal,
     discount,
     tax,
+    tip,
     total,
     tipType,
+    tipPercentage,
     rowData,
     billName,
     contributors,
   } = bill;
-  const tip = toNumber(bill.tip);
   const splitDivisor = toNumber(bill.splitDivisor, 1);
+  // With two or more people, their own section replaces the split rows
+  const owesSection = whoOwesWhat(bill);
 
   const formattedDate = format(now, "yyyy-MM-dd_HH-mm-ss");
   const cleanBillName = billName.replace(/[<>:"/\\|?*]/g, "-");
@@ -55,7 +75,7 @@ export const buildBillPdf = (bill, now) => {
           {
             text: [
               { text: "To:\n", style: "subheader" },
-              `${contributors}`,
+              breakable(contributors),
               "\n",
               "\n",
               "\n",
@@ -86,15 +106,11 @@ export const buildBillPdf = (bill, now) => {
                 ? item.name.toString()
                 : "Unknown Item";
               const unitPrice = !isNaN(item.price)
-                ? `$${parseFloat(item.price).toFixed(2)}`
+                ? moneyCell(parseFloat(item.price))
                 : "$0.00";
-              const quantity = !isNaN(item.qty)
-                ? parseFloat(item.qty).toFixed(0)
-                : "0";
-              const itemTotal = !isNaN(item.price * item.qty)
-                ? `$${(item.price * item.qty).toFixed(2)}`
-                : "$0.00";
-              return [itemName, unitPrice, quantity, itemTotal];
+              const quantity = quantityText(item.qty);
+              const itemTotal = moneyCell((lineTotalCents(item) ?? 0) / 100);
+              return [breakable(itemName, 20, 16), unitPrice, quantity, itemTotal];
             }),
           ],
         },
@@ -113,31 +129,24 @@ export const buildBillPdf = (bill, now) => {
             width: "auto",
             table: {
               body: [
-                ["Subtotal", `$${subtotal.toFixed(2)}`],
+                ["Subtotal", money(subtotal)],
                 [
                   "Discount",
-                  discount > 0
-                    ? `-$${discount.toFixed(2)}`
-                    : `$${discount.toFixed(2)}`,
+                  discount > 0 ? `-$${discount.toFixed(2)}` : money(discount),
                 ],
-                [
-                  "Discounted Subtotal",
-                  `$${(subtotal - discount).toFixed(2)}`,
-                ],
-                ["Tax", `$${tax.toFixed(2)}`],
+                ["Discounted Subtotal", money(subtotal - discount)],
+                ["Tax", money(tax)],
                 [
                   "Tip",
                   tipType === "percentage"
-                    ? `$${calculatePercentageTip(subtotal, tip).toFixed(
-                        2
-                      )} (${tip.toFixed(2)}%)`
-                    : `$${tip.toFixed(2)}`,
+                    ? `${money(tip)} (${tipPercentage.toFixed(2)}%)`
+                    : money(tip),
                 ],
                 [
                   { text: "Total", bold: true },
-                  { text: `$${total.toFixed(2)}`, bold: true },
+                  { text: money(total), bold: true },
                 ],
-                ...splitRows(total, splitDivisor),
+                ...(owesSection.length ? [] : splitRows(total, splitDivisor)),
               ],
             },
             layout: "noBorders",
@@ -145,6 +154,7 @@ export const buildBillPdf = (bill, now) => {
         ],
         margin: [0, 10, 0, 0],
       },
+      ...owesSection,
     ],
     styles: {
       header: {

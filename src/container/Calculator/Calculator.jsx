@@ -35,22 +35,34 @@ import {
   handleClearData,
   handleDeselectAll,
   handleRemoveSelected,
+  handleRemoveSharer,
+  handleSetSharedBy,
 } from "../../handlers/handlers";
 
 import {
   getRowData,
-  calculateSubtotal,
-  calculateDiscount,
-  calculateTax,
-  calculateTotal,
+  calculateBill,
   calculateSplitShares,
   describeShare,
-  calculatePercentageTip,
   emptyBill,
   parseNumberInput,
   toNumber,
   parseSavedRows,
 } from "../../utils/calculatorUtils";
+import {
+  addPeople,
+  evenSplitCount,
+  hasItems,
+  joinNames,
+  parsePeople,
+  peopleFromOldBill,
+  removePerson,
+} from "../../utils/people";
+import { summarizeSplit } from "../../utils/splitView";
+import PeopleSection from "./PeopleSection";
+import SplitModeSection from "./SplitModeSection";
+import WhoHadWhat from "./WhoHadWhat";
+import WhoOwesWhat from "./WhoOwesWhat";
 import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
@@ -62,8 +74,18 @@ const Calculator = () => {
     if (exportingRef.current) return; // ignore double taps
     exportingRef.current = true;
 
-    // Build before waiting, so the PDF shows the bill as it was when tapped
-    const { pdfFilename, docDefinition } = buildBillPdf(state, new Date());
+    // Build before waiting, so the PDF shows the bill as it was when tapped.
+    // Totalled again here so they match the rows even before a sync.
+    const { pdfFilename, docDefinition } = buildBillPdf(
+      {
+        ...state,
+        ...calculateBill(state.rowData, state),
+        tipPercentage: toNumber(state.tip),
+        contributors: joinNames(state.people),
+        splitDivisor: evenSplitCount(state.people, state.splitDivisor),
+      },
+      new Date()
+    );
 
     try {
       let pdfMake;
@@ -93,48 +115,25 @@ const Calculator = () => {
     setShowHelpText((prev) => !prev);
   };
 
-  const [state, setState] = useState({ ...emptyBill, options: false });
+  const [state, setState] = useState({
+    ...emptyBill,
+    showItemCosts: false, // a preference, so not part of emptyBill
+    options: false,
+  });
 
   const gridRef = useRef();
 
-  const calculateAll = useCallback(() => {
+  // Copy the rows from the grid into state and save them
+  const syncRows = useCallback(() => {
     if (!gridRef.current) return;
 
-    const api = gridRef.current.api;
-    const rowData = getRowData(api);
-    const subtotal = calculateSubtotal(rowData);
-    const discount = calculateDiscount(subtotal, state.discountPercentage);
-    const tax = calculateTax(subtotal, discount, state.taxPercentage);
-
-    let tip = 0;
-    if (state.tipType === "percentage") {
-      tip = calculatePercentageTip(subtotal, toNumber(state.tip));
-    } else {
-      tip = toNumber(state.tip);
-    }
-
-    const total = calculateTotal(subtotal, discount, tax, tip);
-
-    setState((prevState) => ({
-      ...prevState,
-      rowData,
-      subtotal,
-      discount,
-      tax,
-      total,
-    }));
-
+    const rowData = getRowData(gridRef.current.api);
+    setState((prevState) => ({ ...prevState, rowData }));
     writeItem("rowData", JSON.stringify(rowData));
-  }, [
-    state.discountPercentage,
-    state.taxPercentage,
-    state.tip,
-    state.tipType,
-  ]);
+  }, []);
 
   useEffect(() => {
     const billName = readItem("billName") || "";
-    const contributors = readItem("contributors") || "";
     const rowData = parseSavedRows(readItem("rowData"));
     const discountPercentage = toNumber(readItem("discountPercentage"));
     const taxPercentage = toNumber(readItem("taxPercentage"));
@@ -142,25 +141,41 @@ const Calculator = () => {
     const splitDivisor = toNumber(readItem("splitDivisor"), 1);
     const tipType =
       readItem("tipType") === "percentage" ? "percentage" : "absolute";
+    // Bills saved before the people list only have the contributors text
+    const savedPeople = readItem("people");
+    const people =
+      savedPeople === null
+        ? peopleFromOldBill(readItem("contributors"), splitDivisor)
+        : parsePeople(savedPeople);
+    const splitMode = readItem("splitMode") === "item" ? "item" : "even";
+    const showItemCosts = readItem("showItemCosts") === "true";
 
     setState((prevState) => ({
       ...prevState,
       billName,
-      contributors,
+      people,
       rowData,
       discountPercentage,
       taxPercentage,
       tip,
       splitDivisor,
       tipType,
+      splitMode,
+      showItemCosts,
     }));
   }, []);
 
   useEffect(() => {
     writeItem("billName", state.billName);
-    writeItem("contributors", state.contributors);
     writeItem("rowData", JSON.stringify(state.rowData));
-  }, [state.billName, state.contributors, state.rowData]);
+  }, [state.billName, state.rowData]);
+
+  // Must stay below the load effect, which checks for a saved people list
+  useEffect(() => {
+    writeItem("people", JSON.stringify(state.people));
+    // Older versions of the app read this
+    writeItem("contributors", joinNames(state.people));
+  }, [state.people]);
 
   useEffect(() => {
     writeItem("tipType", state.tipType);
@@ -168,25 +183,42 @@ const Calculator = () => {
     writeItem("taxPercentage", state.taxPercentage);
     writeItem("tip", state.tip);
     writeItem("splitDivisor", state.splitDivisor);
-
-    if (state.rowData.length > 0) {
-      calculateAll();
-    }
+    writeItem("splitMode", state.splitMode);
+    writeItem("showItemCosts", state.showItemCosts);
   }, [
-    state.rowData.length,
     state.taxPercentage,
     state.discountPercentage,
     state.tip,
     state.tipType,
     state.splitDivisor,
-    calculateAll,
+    state.splitMode,
+    state.showItemCosts,
   ]);
 
   const handleBillNameChange = (e) =>
     setState((prevState) => ({ ...prevState, billName: e.target.value }));
 
-  const handleContributorsChange = (e) =>
-    setState((prevState) => ({ ...prevState, contributors: e.target.value }));
+  const handleAddPeople = (text) =>
+    setState((prevState) => ({
+      ...prevState,
+      people: addPeople(prevState.people, text),
+    }));
+
+  const handleRemovePerson = (person) => {
+    const api = gridRef.current.api;
+    api.stopEditing();
+    if (hasItems(getRowData(api), person.id)) {
+      const confirmed = window.confirm(
+        `Remove ${person.name}? Items only they had will go back to everyone.`
+      );
+      if (!confirmed) return;
+      removeSharer(person.id);
+    }
+    setState((prevState) => ({
+      ...prevState,
+      people: removePerson(prevState.people, person.id),
+    }));
+  };
 
   const handleToggleOptions = () =>
     setState((prevState) => ({ ...prevState, options: !prevState.options }));
@@ -215,16 +247,18 @@ const Calculator = () => {
       splitDivisor: parseNumberInput(parseInt(e.target.value, 10)),
     }));
 
-  const addItem = handleAddItem(gridRef, calculateAll);
+  const addItem = handleAddItem(gridRef, syncRows);
   const clearData = handleClearData(gridRef, (newState) => {
     setState((prevState) => ({ ...prevState, ...newState }));
   });
   const deselect = handleDeselectAll(gridRef);
 
-  const onRemoveSelected = handleRemoveSelected(gridRef, calculateAll);
+  const onRemoveSelected = handleRemoveSelected(gridRef, syncRows);
+  const removeSharer = handleRemoveSharer(gridRef, syncRows);
+  const setSharedBy = handleSetSharedBy(gridRef, syncRows);
 
   const onCellEditingStopped = () => {
-    calculateAll();
+    syncRows();
   };
 
   // Save the open cell before a tap on another one starts a new edit
@@ -236,14 +270,24 @@ const Calculator = () => {
 
   const singleClickEdit = isMobile;
 
-  const tip = toNumber(state.tip);
-  const splitDivisor = toNumber(state.splitDivisor, 1);
+  const bill = calculateBill(state.rowData, state);
+  const splitDivisor = evenSplitCount(
+    state.people,
+    toNumber(state.splitDivisor, 1)
+  );
   const splitDivisorText =
     splitDivisor > 1
       ? `Split ${splitDivisor}-ways`
       : `Split ${splitDivisor}-way`;
+
+  // With two or more people, their own section replaces the split lines
+  const isShared = state.people.length >= 2;
+  const byItem = state.splitMode === "item";
+  const split = isShared ? summarizeSplit({ ...state, bill }) : null;
   const shares =
-    splitDivisor > 1 ? calculateSplitShares(state.total, splitDivisor) : [];
+    !isShared && splitDivisor > 1
+      ? calculateSplitShares(bill.total, splitDivisor)
+      : [];
 
   return (
     <ThemeProvider theme={theme}>
@@ -267,23 +311,10 @@ const Calculator = () => {
               },
             }}
           />
-          <TextField
-            id="contributors"
-            value={state.contributors}
-            variant="outlined"
-            label="Contributors"
-            onChange={handleContributorsChange}
-            fullWidth
-            margin="normal"
-            InputLabelProps={{ shrink: true }}
-            sx={{
-              "& .MuiInputLabel-root": {
-                fontSize: "1rem",
-              },
-              "& .MuiInputBase-input": {
-                fontSize: "1rem",
-              },
-            }}
+          <PeopleSection
+            people={state.people}
+            onAdd={handleAddPeople}
+            onRemove={handleRemovePerson}
           />
         </div>
         <div className="top-button-group">
@@ -346,7 +377,24 @@ const Calculator = () => {
             Add row
           </Button>
         </div>
-        <div className="options-results-container">
+        {isShared && (
+          <SplitModeSection
+            splitMode={state.splitMode}
+            onChange={(splitMode) =>
+              setState((prevState) => ({ ...prevState, splitMode }))
+            }
+          />
+        )}
+        {isShared && byItem && (
+          <WhoHadWhat
+            items={split.items}
+            people={state.people}
+            onChange={setSharedBy}
+          />
+        )}
+        <div
+          className={`options-results-container${isShared ? " has-owes" : ""}`}
+        >
           <div className="options-container">
             <Button
               color="neutral"
@@ -428,56 +476,52 @@ const Calculator = () => {
                     onChange={handleTipChange}
                   />
                 </div>
-                <TextField
-                  id="split-divisor"
-                  value={state.splitDivisor}
-                  type="number"
-                  variant="standard"
-                  label="People"
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        {splitDivisorText}
-                      </InputAdornment>
-                    ),
-                  }}
-                  inputProps={{
-                    min: 1,
-                    step: "1",
-                  }}
-                  onChange={handleSplitDivisorChange}
-                />
+                {state.people.length < 2 && (
+                  <TextField
+                    id="split-divisor"
+                    value={state.splitDivisor}
+                    type="number"
+                    variant="standard"
+                    label="People"
+                    InputProps={{
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          {splitDivisorText}
+                        </InputAdornment>
+                      ),
+                    }}
+                    inputProps={{
+                      min: 1,
+                      step: "1",
+                    }}
+                    onChange={handleSplitDivisorChange}
+                  />
+                )}
               </div>
             </Collapse>
           </div>
           <div className="calculator-cost-breakdown">
-            <Typography>Subtotal: ${state.subtotal.toFixed(2)}</Typography>
-            {state.discount > 0 && (
+            <Typography>Subtotal: ${bill.subtotal.toFixed(2)}</Typography>
+            {bill.discount > 0 && (
               <Typography variant="body1">
-                Discount: -${state.discount.toFixed(2)}
+                Discount: -${bill.discount.toFixed(2)}
               </Typography>
             )}
-            {state.discount > 0 && (
+            {bill.discount > 0 && (
               <Typography>
                 Discounted Subtotal: $
-                {(state.subtotal - state.discount).toFixed(2)}
+                {(bill.subtotal - bill.discount).toFixed(2)}
               </Typography>
             )}
-            <Typography>Tax: ${state.tax.toFixed(2)}</Typography>
+            <Typography>Tax: ${bill.tax.toFixed(2)}</Typography>
             <div>
-              {state.tipType === "percentage" ? (
-                <Typography variant="body1">
-                  Tip: $
-                  {calculatePercentageTip(state.subtotal, tip).toFixed(2)}{" "}
-                  ({tip.toFixed(2)}%)
-                </Typography>
-              ) : (
-                <Typography variant="body1">
-                  Tip: ${tip.toFixed(2)}
-                </Typography>
-              )}
+              <Typography variant="body1">
+                Tip: ${bill.tip.toFixed(2)}
+                {state.tipType === "percentage" &&
+                  ` (${toNumber(state.tip).toFixed(2)}%)`}
+              </Typography>
             </div>
-            <Typography>Total: ${state.total.toFixed(2)}</Typography>
+            <Typography>Total: ${bill.total.toFixed(2)}</Typography>
             {shares.length === 1 && (
               <Typography>
                 Split {splitDivisor}-ways: ${shares[0].amount.toFixed(2)}
@@ -512,6 +556,17 @@ const Calculator = () => {
             </div>
           </div>
         </div>
+        {isShared && (
+          <WhoOwesWhat
+            shares={split.shares}
+            total={bill.total}
+            byItem={byItem}
+            showItemCosts={state.showItemCosts}
+            onShowItemCostsChange={(showItemCosts) =>
+              setState((prevState) => ({ ...prevState, showItemCosts }))
+            }
+          />
+        )}
         <div className="export-button-container">
           <Button
             variant="contained"

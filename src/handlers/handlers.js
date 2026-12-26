@@ -1,15 +1,16 @@
-import { createRowId, emptyBill } from "../utils/calculatorUtils";
-import { clearStorage } from "../utils/storage";
+import { createRowId, emptyBill, getRowData } from "../utils/calculatorUtils";
+import { removeFromRows } from "../utils/people";
+import { clearStorage, readItem, writeItem } from "../utils/storage";
 
 // Handle adding an item to the grid
-export const handleAddItem = (gridRef, calculateAll) => () => {
+export const handleAddItem = (gridRef, syncRows) => () => {
   gridRef.current.api.applyTransaction({
     add: [{ id: createRowId(), qty: 1, price: 0 }],
     addIndex: undefined,
   });
 
   // Save the new row right away
-  calculateAll();
+  syncRows();
 };
 
 // Handle clearing all data
@@ -27,7 +28,10 @@ export const handleClearData = (gridRef, setState) => () => {
   gridRef.current.api.applyTransaction({
     remove: rowData,
   });
+  // Showing item costs is a preference, so it stays
+  const showItemCosts = readItem("showItemCosts");
   clearStorage();
+  if (showItemCosts !== null) writeItem("showItemCosts", showItemCosts);
   setState({ ...emptyBill, rowData: [] });
 };
 
@@ -37,7 +41,7 @@ export const handleDeselectAll = (gridRef) => () => {
 };
 
 // Handle removing selected rows from the grid
-export const handleRemoveSelected = (gridRef, calculateAll) => () => {
+export const handleRemoveSelected = (gridRef, syncRows) => () => {
   const selectedData = gridRef.current.api.getSelectedRows();
   const count = selectedData.length;
   if (count === 0) return;
@@ -48,5 +52,28 @@ export const handleRemoveSelected = (gridRef, calculateAll) => () => {
   gridRef.current.api.applyTransaction({ remove: selectedData });
 
   // Recalculate totals
-  calculateAll();
+  syncRows();
+};
+
+// Change rows through the grid, which owns them, so a late sync can't undo it.
+// The new row objects must keep their IDs.
+const updateRows = (gridRef, syncRows, getChanges) => {
+  const api = gridRef.current.api;
+  api.stopEditing(); // keep anything still being typed
+  api.applyTransaction({ update: getChanges(getRowData(api)) });
+  syncRows();
+};
+
+// Set who shares one row
+export const handleSetSharedBy = (gridRef, syncRows) => (rowId, sharedBy) => {
+  updateRows(gridRef, syncRows, (rows) =>
+    rows.filter((row) => row.id === rowId).map((row) => ({ ...row, sharedBy }))
+  );
+};
+
+// Take a person off every row
+export const handleRemoveSharer = (gridRef, syncRows) => (personId) => {
+  updateRows(gridRef, syncRows, (rows) =>
+    removeFromRows(rows, personId).filter((row, i) => row !== rows[i])
+  );
 };
