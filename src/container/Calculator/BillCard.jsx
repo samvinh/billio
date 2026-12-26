@@ -94,7 +94,12 @@ const BillCard = ({
             onRateDone={() => updateTax(rememberRate)}
             onUseAverage={() => updateTax(restoreAverage)}
           />
-          <TipSection bill={bill} amount={amounts.tip} onChange={onChange} />
+          <TipSection
+            bill={bill}
+            amount={amounts.tip}
+            subtotal={amounts.subtotal}
+            onChange={onChange}
+          />
           <DiscountSection
             discount={bill.discountPercentage}
             onChange={set("discountPercentage")}

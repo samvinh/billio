@@ -940,9 +940,24 @@
 
 .after-items .tip-choices button {
   height: 48px;
+  padding: 0;
   border: 1.5px solid var(--edge);
   border-radius: 10px;
   font-weight: 500;
+  line-height: 1.2;
+}
+
+/* The amount, on a second line inside the same height */
+.tip-dollars {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.tip-choices [aria-pressed="true"] .tip-dollars {
+  color: inherit;
 }
 
 .after-items .tip-choices button[aria-pressed="true"] {

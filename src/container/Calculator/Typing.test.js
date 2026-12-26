@@ -199,7 +199,7 @@ test.each([
   ["Select", () => button("Select")],
   ["Export PDF", () => button("Export PDF")],
   ["a person's pill", () => button("Pizza: Alex")],
-  ["a tip button", () => button("15%")],
+  ["a tip button", () => button(/^15%/)],
   ["another row's cell", () => cellAt(0, "price")],
   ["the page", () => document.body],
 ])("removes an untouched Next row on tapping %s", async (_, target) => {
@@ -395,4 +395,25 @@ test("ticking rows in Select mode doesn't open a box", async () => {
   await tap(cellAt(1, "select"));
   expect(open()).toBeNull();
   expect(button("Delete 2")).toBeTruthy();
+});
+
+test("shows prices with cents, and opens a box with the value as typed", async () => {
+  await load([
+    { id: "1", qty: 1, name: "Pizza", price: 14.5 },
+    { id: "2", qty: 1, name: "Water" },
+  ]);
+  expect(cellAt(0, "price").textContent).toBe("14.50");
+  expect(cellAt(1, "price").textContent).toBe("");
+
+  await openByHand(0, "price");
+  expect(input().value).toBe("14.5");
+  await press("Enter");
+  expect(saved()[0].price).toBe(14.5);
+  expect(cellAt(0, "price").textContent).toBe("14.50");
+
+  await openByHand(0, "price");
+  type("9");
+  await leave();
+  expect(saved()[0].price).toBe(9);
+  expect(cellAt(0, "price").textContent).toBe("9.00");
 });
