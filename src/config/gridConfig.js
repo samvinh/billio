@@ -1,26 +1,54 @@
-export const defaultColDef = { resizable: true };
+import { DecimalCellEditor } from "./DecimalCellEditor";
+import { NameCellEditor } from "./NameCellEditor";
+import { parseCellNumber } from "../utils/calculatorUtils";
 
-export const gridStyle = { height: "100%", width: "100%" };
+// Nothing to drag, so the header stays simple and the columns stay put
+export const defaultColDef = { resizable: false, suppressMovable: true };
+
+// Lets the grid keep its rows, and any open editor, when rowData is replaced
+export const getRowId = (params) => params.data.id;
+
+// Toggle the row from anywhere in the checkbox cell, so it's easy to tap
+const toggleRow = ({ node, event }) => {
+  if (event.target.closest(".ag-selection-checkbox")) return;
+  node.setSelected(!node.isSelected());
+};
+
+// Delete and Backspace erase only inside an open box, so a stray key on a
+// focused cell can't wipe it
+const keepClosedCell = ({ editing, event }) =>
+  !editing && (event.key === "Backspace" || event.key === "Delete");
+
+// Widths include the 8px gap drawn inside every column but the last
+const numberColDef = {
+  editable: true,
+  cellEditor: DecimalCellEditor,
+  valueParser: (params) => parseCellNumber(params.newValue),
+  suppressKeyboardEvent: keepClosedCell,
+};
 
 export const columnDefs = [
   {
-    field: "qty",
-    flex: 1,
-    editable: true,
-    valueParser: (params) => Number(params.newValue),
+    colId: "select",
+    headerName: "",
+    checkboxSelection: true,
+    width: 36,
+    hide: true, // shown by Select
+    sortable: false,
+    cellClass: "select-cell",
+    onCellClicked: toggleRow,
   },
+  { ...numberColDef, field: "qty", headerName: "Qty", width: 52 },
   {
     field: "name",
-    flex: 3,
-    editable: true,
-    wrapText: true,
-    autoHeight: true,
-    resizable: true,
-  },
-  {
-    field: "price",
+    headerName: "Item",
     flex: 1,
     editable: true,
-    valueParser: (params) => Number(params.newValue),
+    cellEditor: NameCellEditor,
+    suppressKeyboardEvent: keepClosedCell,
+    wrapText: true,
+    autoHeight: true,
+    cellClass: "name-cell",
   },
+  { ...numberColDef, field: "price", width: 92 },
 ];

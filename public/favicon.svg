@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="18" fill="#1c3029"/>
+  <g transform="translate(50 50) scale(1.1916) translate(-52.11 -50.62)">
+  <defs><path id="r" d="M25 19a4 4 0 0 1 4-4H71a4 4 0 0 1 4 4V79l-8.33 9-8.33-9-8.34 9-8.33-9-8.34 9-8.33-9Z"/></defs>
+  <use href="#r" fill="#2ed2bd" transform="translate(5 -1) rotate(14 50 80) translate(8 8) scale(.84)"/>
+  <g transform="translate(-9 -1) rotate(-5 50 80) translate(8 8) scale(.84)">
+    <use href="#r" fill="#fff"/>
+    <rect x="32" y="25" width="36" height="9" rx="3" fill="#1c3029"/>
+    <rect x="32" y="41" width="26" height="9" rx="3" fill="#1c3029"/>
+    <rect x="43" y="58" width="25" height="14" rx="3" fill="#0f9c8b"/>
+  </g>
+  </g>
+</svg>

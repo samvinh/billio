@@ -1,67 +1,68 @@
-# Billio - Bill Estimation Made Easy
+# Billio
 
-Welcome to Billio!
+Use Billio when a shared bill needs splitting: add the items, choose who had what, and see what each person owes, tax and tip included. It's free, needs no account and works in your phone's browser at **[billio.samvinh.com](https://billio.samvinh.com)**.
 
-## Introduction
+![Three phone screens from Billio showing a Friday dinner for Maya, Leo and Priya: the list of items and prices, the buttons for choosing who had each item, and what each person owes, with Priya's share broken down. The estimated total is $88.29.](docs/preview.png)
 
-Billio is a handy tool designed to make bill estimation effortless, whether you're dining out or going to the department store. Really, it's for making any purchase that involves money, discounts, taxes, and tips—which is all of them.
+## The bill
 
-The app helps you to quickly calculate your total, ensuring you stay within your budget.
+Add what you bought, then tax, tip and any discount.
 
-It's also great for group purchases, letting you easily split the bill among friends.
+- **Quick typing:** Return goes from name to price, then "Next item" starts the next one.
+- **Even split:** divide the total by a number of people, or add their names.
+- **By item:** with two or more names, pick who had what, including shared items.
+- **Who owes what:** show item costs under each name, or tap a person to see their share of tax and tip.
+- **Tip and discount:** tip in percent or dollars, and take a percentage off.
+- **Tax:** type a percent or the exact amount, or estimate it from a US state.
+- **PDF:** export the bill to keep or send.
 
-## Features
+State rates are averages of state and local sales tax as of July 2026, so the tax where you are can differ. A total that uses one is marked as estimated.
 
-- **Bill Estimation:** Quickly calculate your total bill, including discounts, tax, and tips.
-- **Discounts:** Apply discounts before calculating tax and tip.
-- **Tips:** Calculate tip as an absolute value ($) or as a percentage (%) of the pre-taxed and pre-discounted subtotal.
-- **Group Splitting:** Split the bill evenly among multiple people.
-- **PDF Export:** Save a record of your bill by exporting it as a PDF file.
+## How it's made
 
-## Getting Started
+React 18 with Material UI, AG Grid for the item list and pdfmake for the PDF, built with Create React App.
 
-To start using Billio, you can visit: billio.samvinh.com
+- **Phone first.** The layout and controls are designed around a small screen and a thumb.
+- **Private.** Nothing you enter is sent anywhere: the bill is saved in your browser's local storage, and the PDF is made on your device.
+- **No extras in the code.** I haven't added ads, analytics or web fonts to the code.
+- **Tested.** Jest and React Testing Library check the math and the screens.
 
-If you'd like to run the app locally, follow the instructions below.
+## Run it locally
 
-## Available Scripts
+You need Node.js and npm. From the project folder:
 
-In the project directory, you can run:
+```bash
+npm install
+npm start
+```
 
-### `npm start`
+Then open <http://localhost:3000>. To run the tests or make a production build in `build/`:
 
-Runs the app in development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.\
-The page will automatically reload when you make changes.\
-You may also see any lint errors in the console.
+```bash
+npm test
+npm run build
+```
 
-### `npm run build`
+## What's where
 
-Builds the app for production in the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.\
-The build is minified, and filenames include hashes.\
-Your app is ready for deployment!
+| Path | What it is |
+| --- | --- |
+| `src/container/` | The header and the calculator screen |
+| `src/utils/` | Bill math, splitting, saving and the PDF |
+| `src/config/` | The item list's columns and the state tax rates |
+| `src/handlers/` | Adding, removing and clearing items |
+| `src/themes/` | Colors and the Material UI theme |
+| `public/` | The page, icons and web app manifest |
+| `docs/` | The picture above |
 
-## Data Privacy
+## Before you pay
 
-**Billio** is committed to protecting your privacy and ensuring that your data remains secure. Here's how we handle your data:
+Billio's totals are estimates, so check them against the real receipt.
 
-- **No Data Collection:** Billio does not collect or store any personal data. We respect your privacy and do not gather any information from you while using our application.
+## Say hello
 
-- **Local Storage:** Any data you input into Billio is saved solely in your browser's local storage. This means that the information you enter is kept private and only accessible from your device. It is not transmitted or stored on any remote servers.
+Email me at [contact@samvinh.com](mailto:contact@samvinh.com), or see what I'm working on [on GitHub](https://github.com/samvinh).
 
-- **Export Feature:** The export functionality in Billio generates a PDF file based on the data you have entered. This file is created locally on your device and is not sent to or stored by any external servers. We do not have access to or view the data contained in your exported PDFs.
+## License
 
-We are dedicated to providing a secure and privacy-focused tool for your bill estimation needs.
-
-## Disclaimer
-
-**Billio** provides estimates for bill totals based on the information you enter. While we strive for accuracy, the calculations are based on your inputs and may not reflect exact totals. We are not responsible for any discrepancies or inaccuracies that may occur. Please verify all calculations and consult with relevant professionals if needed.
-
-By using Billio, you acknowledge that we are not liable for any errors or inaccuracies in the estimates provided by the tool.
-
-## Copyright and License
-
-© 2024 Sam Vinh. All rights reserved.
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE.txt) file for details.
+© 2024 Sam Vinh. Billio is open source under the [MIT license](LICENSE.txt).

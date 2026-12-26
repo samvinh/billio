@@ -1,124 +1,1085 @@
-/* Overriding AG Grid theme default min-height values */
-.ag-layout-auto-height .ag-center-cols-clipper,
-.ag-layout-auto-height .ag-center-cols-container,
-.ag-layout-print .ag-center-cols-clipper,
-.ag-layout-print .ag-center-cols-container {
-  min-height: 0px;
-}
-
-.ag-theme-alpine .ag-layout-auto-height .ag-center-cols-clipper,
-.ag-theme-alpine .ag-layout-auto-height .ag-center-cols-container,
-.ag-theme-alpine .ag-layout-print .ag-center-cols-clipper,
-.ag-theme-alpine .ag-layout-print .ag-center-cols-container,
-.ag-theme-alpine-dark .ag-layout-auto-height .ag-center-cols-clipper,
-.ag-theme-alpine-dark .ag-layout-auto-height .ag-center-cols-container,
-.ag-theme-alpine-dark .ag-layout-print .ag-center-cols-clipper,
-.ag-theme-alpine-dark .ag-layout-print .ag-center-cols-container {
-  min-height: 0px;
-}
-
-.ag-theme-alpine .ag-header-cell-label .ag-header-cell-text {
-  height: auto;
-  overflow-wrap: normal;
-  white-space: normal;
-}
-
-.ag-theme-alpine {
-  --ag-font-family: "Roboto", "Helvetica", "Arial", sans-serif;
-  --ag-font-size: 1rem;
-  --ag-borders: none;
-  --ag-header-column-resize-handle-height: 75%;
-  --ag-header-column-resize-handle-width: 6px;
+.calculator {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 .calculator-container {
-  padding-bottom: 2em;
-  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: 12px 12px 20px;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
 }
 
-.calculator-cost-breakdown {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin-top: 10px;
-  margin-right: 10px;
-  margin-bottom: 2vh;
-  padding-bottom: 4em;
+.card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
 }
 
-.bill-header {
-  margin-top: 20px;
+.card-title {
+  font-size: 18px;
+  font-weight: 700;
 }
 
-.top-button-group {
-  display: flex;
-  margin-bottom: 20px;
-  margin-top: 20px;
-  justify-content: space-between;
+/* Narrow phones: less around the cards leaves more for names */
+@media screen and (max-width: 359px) {
+  .calculator-container {
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .items-grid .ag-cell[col-id="name"] {
+    --inset: 8px;
+  }
 }
 
-.flex-grow {
-  flex-grow: 1;
-}
-
-.bottom-button-group {
-  display: flex;
-  justify-content: center;
-  margin: 10px;
-}
-
-.options-container {
-  display: flex;
-  flex-direction: column;
-  margin-left: 20px;
-  margin-right: 20px;
-  min-width: 40px;
-  max-width: 140px;
-}
-
-.cost-breakdown {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin-top: 10px;
-  margin-right: 10px;
-  margin-bottom: 2vh;
-  padding-bottom: 4em;
-}
-
-.options-results-container {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 20px;
-}
-
-.options-container {
-  width: 48%;
-  padding-bottom: 20px;
-  margin-bottom: 20px;
-}
-
-.calculator-cost-breakdown {
-  width: 48%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.export-button-container {
+.visually-hidden {
   position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-@media screen and (min-width: 600px) {
-  .export-button-container {
-    top: 0px;
-    right: 10px;
+/* Buttons. The doubled class outranks MUI's own styles. */
+.primary-button.primary-button {
+  flex-shrink: 0;
+  min-width: 64px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.text-action.text-action,
+.add-item.add-item {
+  color: var(--focus);
+  font-size: 1rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.text-action.text-action {
+  min-height: 44px;
+  margin-right: -8px;
+}
+
+.text-action.is-delete {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.items-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.add-item.add-item {
+  height: 48px;
+  margin-top: 8px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 10px;
+}
+
+/* While the last price is open: filled, but the same size in the same place */
+.add-item.add-item.is-next,
+.add-item.add-item.is-next:hover {
+  border: 1.5px solid var(--teal);
+  background: var(--teal);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Items */
+.items-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+
+.no-items {
+  padding: 4px 0;
+  color: var(--ink-soft);
+}
+
+/* The grid keeps its width while empty, so columns are right when rows come */
+.items-grid.is-empty {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.ag-theme-alpine.items-grid {
+  --ag-font-family: inherit;
+  --ag-font-size: 1rem;
+  --ag-borders: none;
+  --ag-row-border-width: 0px;
+  --ag-cell-horizontal-padding: 0px;
+  --ag-foreground-color: var(--ink);
+  --ag-data-color: var(--ink);
+  --ag-background-color: transparent;
+  --ag-odd-row-background-color: transparent;
+  --ag-header-background-color: transparent;
+  --ag-header-foreground-color: var(--ink-soft);
+  --ag-row-hover-color: transparent;
+  --ag-column-hover-color: transparent;
+  --ag-selected-row-background-color: transparent;
+  --ag-header-cell-hover-background-color: transparent;
+  --ag-icon-size: 22px;
+  --ag-checkbox-checked-color: var(--focus);
+  --ag-checkbox-unchecked-color: var(--edge);
+}
+
+/* No blank space under a short list */
+.items-grid .ag-layout-auto-height .ag-center-cols-viewport,
+.items-grid .ag-layout-auto-height .ag-center-cols-container {
+  min-height: 0;
+}
+
+.items-grid .ag-header-cell {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.items-grid .ag-header-cell[col-id="qty"] {
+  padding-right: 8px;
+}
+
+.items-grid .ag-header-cell[col-id="qty"] .ag-header-cell-label {
+  justify-content: center;
+}
+
+.items-grid .ag-header-cell[col-id="name"] {
+  padding-left: 11.5px;
+}
+
+.items-grid .ag-header-cell[col-id="price"] {
+  padding-right: 7.5px;
+}
+
+.items-grid .ag-header-cell[col-id="price"] .ag-header-cell-label {
+  flex-direction: row;
+  justify-content: flex-end;
+}
+
+/* Each cell is a box. --gap is the space to the next one. Rows are 52px, for
+   44px boxes; text sits on the first line, level with a wrapped name. */
+.items-grid .ag-cell {
+  --gap: 8px;
+  --inset: 10px;
+  border: 0 !important;
+  padding: 15.5px calc(var(--gap) + var(--inset) + 1.5px) 15.5px
+    calc(var(--inset) + 1.5px);
+  line-height: 21px;
+}
+
+.items-grid .ag-cell::before {
+  content: "";
+  position: absolute;
+  inset: 4px var(--gap) 4px 0;
+  border: 1.5px solid var(--box-edge);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.items-grid .ag-cell[col-id="qty"] {
+  --inset: 2px;
+  text-align: center;
+}
+
+.items-grid .ag-cell[col-id="price"] {
+  --gap: 0px;
+  --inset: 6px;
+  text-align: right;
+}
+
+.items-grid .ag-cell:focus-visible::before,
+.items-grid .ag-cell.ag-cell-inline-editing::before {
+  border: 2px solid var(--focus);
+}
+
+.items-grid .select-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px 0 0;
+  cursor: pointer;
+}
+
+.items-grid .select-cell::before {
+  display: none;
+}
+
+/* Only the box itself, so it sits in the middle of its column */
+.items-grid .select-cell .ag-cell-wrapper {
+  justify-content: center;
+  width: 100%;
+}
+
+.items-grid .select-cell .ag-selection-checkbox {
+  margin: 0;
+}
+
+.items-grid .select-cell .ag-cell-value {
+  display: none;
+}
+
+.items-grid .select-cell:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* Long names wrap, and their rows grow to fit */
+.items-grid .name-cell .ag-cell-wrapper {
+  min-height: 21px;
+}
+
+.items-grid .name-cell .ag-cell-value {
+  overflow-wrap: anywhere;
+}
+
+/* The editor stays inside its box */
+.items-grid .ag-cell.ag-cell-inline-editing {
+  height: 100%;
+  padding: 6px calc(var(--gap) + 2px) 6px 2px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* At the top of a tall box, level with where the text was */
+.items-grid .ag-cell-inline-editing .ag-cell-wrapper,
+.items-grid .ag-cell-inline-editing .ag-cell-edit-wrapper {
+  align-items: flex-start;
+}
+
+.items-grid .ag-cell-inline-editing .ag-cell-editor,
+.items-grid .ag-cell-inline-editing .ag-cell-editor input {
+  width: 100%;
+  height: 40px;
+  min-height: 0;
+}
+
+.items-grid .ag-cell-inline-editing .ag-cell-editor input {
+  padding: 0 calc(var(--inset) - 0.5px);
+  border: 0;
+  border-radius: 6px;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: inherit;
+}
+
+/* The bottom bar */
+.bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background: var(--deep);
+  color: var(--on-dark);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottom-bar-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+
+.bottom-total {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bottom-total span {
+  display: block;
+  color: var(--on-dark-soft);
+  font-size: 14px;
+}
+
+.bottom-total strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.people-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.people-chips li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  height: 44px;
+  padding-left: 14px;
+  border-radius: 22px;
+  background: var(--deep);
+  color: var(--on-dark);
+  font-weight: 500;
+}
+
+/* Long names end in an ellipsis */
+.person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 16px text, so iOS doesn't zoom in */
+.text-box {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+  outline: 0;
+}
+
+.text-box::placeholder {
+  color: var(--ink-soft);
+}
+
+.text-box:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+/* Everything under the items; its cards sit in the column like the others */
+.after-items {
+  display: contents;
+}
+
+/* The plain buttons of the sections below the items */
+.after-items button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.after-items button:disabled {
+  cursor: default;
+}
+
+.after-items button:focus-visible,
+.after-items select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.after-items h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* A label on the left, which wraps, and an amount that's never cut */
+.money-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.money-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-line > :last-child:not(:first-child) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: solid var(--ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-3px, -3px);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: rotate(-135deg) translate(-3px, -3px);
+}
+
+/* Everything under the items; its cards sit in the column like the others */
+.after-items {
+  display: contents;
+}
+
+/* The plain buttons of the sections below the items */
+.after-items button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.after-items button:disabled {
+  cursor: default;
+}
+
+.after-items button:focus-visible,
+.after-items select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.after-items h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* A label on the left, which wraps, and an amount that's never cut */
+.money-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.money-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-line > :last-child:not(:first-child) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: solid var(--ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-3px, -3px);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: rotate(-135deg) translate(-3px, -3px);
+}
+
+/* Everything under the items; its cards sit in the column like the others */
+.after-items {
+  display: contents;
+}
+
+/* The plain buttons of the sections below the items */
+.after-items button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.after-items button:disabled {
+  cursor: default;
+}
+
+.after-items button:focus-visible,
+.after-items select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.after-items h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+/* A label on the left, which wraps, and an amount that's never cut */
+.money-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.money-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-line > :last-child:not(:first-child) {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: solid var(--ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-3px, -3px);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: rotate(-135deg) translate(-3px, -3px);
+}
+
+/* Splitting the bill */
+.after-items .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--track);
+}
+
+.after-items .segmented button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+
+.after-items .segmented button[aria-pressed="true"] {
+  background: var(--deep);
+  color: var(--on-dark);
+}
+
+.split-list {
+  padding: 0;
+  list-style: none;
+}
+
+.no-split-items {
+  margin-top: 12px;
+}
+
+.had-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.had-item:first-child {
+  margin-top: 14px;
+}
+
+.had-item:last-child {
+  padding-bottom: 0;
+}
+
+.had-title {
+  align-items: baseline;
+  font-weight: 500;
+}
+
+.had-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.after-items .pill {
+  min-width: 44px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border: 1.5px solid var(--edge);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.after-items .pill[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--teal);
+  font-weight: 700;
+}
+
+.pill span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill span::after {
+  content: attr(data-text);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+
+/* Tax, tip and discount */
+.after-items .fold-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.fold-button > span:first-child {
+  min-width: 0;
+}
+
+.fold-button > span:first-child > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* Room for focus rings, which the folding would cut off */
+.bill-controls {
+  margin: 0 -5px;
+  padding: 12px 5px 0;
+}
+
+.option {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tax-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.field-box {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 48px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.field-box:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.field-box input,
+.field-box select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  outline: 0;
+}
+
+/* No spinner arrows in number fields */
+.field-box input {
+  padding: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.field-box input::-webkit-inner-spin-button,
+.field-box input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.state-box {
+  position: relative;
+  flex-grow: 1;
+  max-width: 100%;
+}
+
+.state-box select {
+  padding: 0 24px 0 8px;
+  -webkit-appearance: none;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+
+/* The box's own border shows focus */
+.after-items .state-box select:focus-visible {
+  outline: 0;
+}
+
+.state-box::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.amount-box {
+  flex: 1 1 144px;
+  padding: 0 1px 0 10px;
+}
+
+.units {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.after-items .units button {
+  width: 40px;
+  height: 44px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.after-items .units button[aria-pressed="true"] {
+  background: var(--deep);
+  color: var(--on-dark);
+}
+
+.note-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: 6px;
+}
+
+.after-items .link-button {
+  min-height: 44px;
+  color: var(--focus);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.note-line .link-button,
+.money-line .link-button {
+  margin-left: auto;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.field-error:not(:empty) {
+  margin-top: 6px;
+}
+
+.tip-title {
+  display: flex;
+  align-items: center;
+}
+
+/* A 44px target that takes no more height than the word beside it */
+.after-items .help-button {
+  width: 44px;
+  height: 44px;
+  margin: -11px 0;
+}
+
+.help-button span {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.tip-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.after-items .tip-choices button {
+  height: 48px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.after-items .tip-choices button[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--teal);
+  font-weight: 700;
+}
+
+.tip-box {
+  margin-top: 8px;
+}
+
+.discount-option {
+  padding: 6px 0;
+}
+
+.percent-box {
+  margin-bottom: 8px;
+  padding: 0 14px 0 12px;
+}
+
+.people-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.people-count h3 {
+  flex: 1;
+}
+
+.after-items .people-count button {
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  font-size: 22px;
+}
+
+.after-items .people-count button:disabled {
+  border-color: var(--box-edge);
+  color: var(--edge);
+}
+
+.people-count output {
+  min-width: 40px;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Narrower, so the state and tax boxes still share a row */
+@media screen and (max-width: 359px) {
+  .after-items .units button {
+    width: 38px;
   }
 }
 
-@media screen and (max-width: 599px) {
-  .export-button-container {
-    bottom: 20px;
-    left: 10px;
-  }
+/* The totals */
+.bill-card > .totals {
+  margin-top: 8px;
+}
+
+.totals {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.totals .money-line {
+  padding: 4px 0;
+}
+
+.totals .money-line.grand-total {
+  margin-top: 10px;
+  padding: 12px 0 0;
+  border-top: 2px solid var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.totals .grand-total + .money-line {
+  margin-top: 8px;
+}
+
+/* Who owes what. The doubled class outranks MUI's own styles. */
+.owes-switch.owes-switch {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 4px 0 0;
+}
+
+.owes-switch.owes-switch .MuiFormControlLabel-label {
+  font: inherit;
+}
+
+.owes-switch.owes-switch .MuiSwitch-root {
+  flex-shrink: 0;
+  width: 50px;
+  height: 30px;
+  padding: 0;
+}
+
+.owes-switch.owes-switch .MuiSwitch-switchBase {
+  padding: 3px;
+}
+
+.owes-switch.owes-switch .MuiSwitch-switchBase.Mui-checked {
+  transform: translateX(20px);
+}
+
+.owes-switch.owes-switch .MuiSwitch-thumb {
+  width: 24px;
+  height: 24px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.owes-switch.owes-switch .MuiSwitch-switchBase + .MuiSwitch-track {
+  border-radius: 15px;
+  background: var(--edge);
+  opacity: 1;
+}
+
+.owes-switch.owes-switch .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track {
+  background: var(--switch-on);
+}
+
+.owes-switch.owes-switch .Mui-focusVisible + .MuiSwitch-track {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.owes-list {
+  margin-top: 8px;
+}
+
+.owes-person {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.owes-row,
+.after-items button.owes-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 18px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.owes-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.owes-total {
+  white-space: nowrap;
+}
+
+.owes-details {
+  padding-bottom: 6px;
+  font-size: 15px;
+}
+
+/* Amounts line up under the totals, clear of the chevrons */
+.owes-row[aria-expanded] + .owes-details {
+  padding-right: 26px;
+}
+
+.owes-details .money-line {
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.owes-details hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.share-fraction {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.shares-sum {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.shares-sum > :first-child {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.shares-sum > :last-child {
+  font-weight: 700;
 }
