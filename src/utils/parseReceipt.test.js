@@ -536,3 +536,47 @@ describe("store receipts", () => {
     expect(receipt.items.map((i) => i.total)).toEqual([4, 5]);
   });
 });
+
+describe("one unusable line", () => {
+  const receipt = (second, ...above) =>
+    read(
+      ...above,
+      "PAPER TOWELS 001122334455",
+      "6.25 X",
+      second,
+      "2.40 X",
+      "BATH MAT 004455667788",
+      "3.10 X",
+      "Subtotal:",
+      "11.75",
+      "Total:",
+      "11.75"
+    );
+
+  test.each([":", ";", ".", ",", "|", "'", " F:"])(
+    "a %s after an item code is only a speck",
+    (mark) => {
+      const got = receipt(`DISH SOAP 009988776655${mark}`, "Server:");
+      expect(got.items.map((i) => i.name)).toEqual([
+        "PAPER TOWELS",
+        "DISH SOAP",
+        "BATH MAT",
+      ]);
+      expect(got).toMatchObject({ subtotal: 11.75, total: 11.75 });
+      expect(got.problems).toEqual([]);
+    }
+  );
+
+  test.each([[[]], [["CORNER MARKET"]]])(
+    "leaves only its own item unnamed, under %j",
+    (heading) => {
+      const got = receipt("Lane: 4:", ...heading);
+      expect(got.items).toEqual([
+        { name: "PAPER TOWELS", qty: 1, total: 6.25 },
+        { name: "", qty: 1, total: 2.4 },
+        { name: "BATH MAT", qty: 1, total: 3.1 },
+      ]);
+      expect(got.problems).toEqual(["prices-unmatched"]);
+    }
+  );
+});

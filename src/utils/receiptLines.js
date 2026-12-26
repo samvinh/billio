@@ -116,6 +116,9 @@ const NEGATIVE_UNIT = /\([^()]*-\s?\d+[.,]\d{2}\)?/;
 const STORE_CODE =
   /^(.*[a-z].*?)\s+\d{8,14}(?:\s?[a-z]|\s0|\s?[^\sa-z\d]{1,2})?$/i;
 
+// "012345678901:" is a code with a speck after it, not a "Server:" label
+const CODE_SPECK = /(\d{8,14}(?:\s[a-z0])?)\s?[:;.,|'"`’!]+$/i;
+
 // The count at the front or in brackets, and the name without it
 export const readName = (line) => {
   // An item code ahead of the count, as in "A12 4 Gyoza"
@@ -190,7 +193,8 @@ const nameToken = (text) => {
 };
 
 // One line as one or two tokens
-const readLine = (line) => {
+const readLine = (raw) => {
+  const line = raw.replace(CODE_SPECK, "$1");
   const unit = line.match(UNIT);
   if (unit) return [unitToken(unit[1] || unit[3], unit[2] || unit[4])];
 

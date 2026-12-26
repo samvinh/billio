@@ -102,15 +102,29 @@ export const chooseNames = (area, count) => {
   return { names, exact: Boolean(exact), dropped };
 };
 
-// Name, price, name, price: each price sits right under its own name
+// Name, price, name, price: each price sits right under its own name. A line
+// that can't be a name, between two prices, leaves only its own price unnamed.
 const alternating = (area, prices) => {
   if (prices.length < 2) return null;
   const byAt = new Map(area.map((t) => [t.at, t]));
-  const names = prices.map((price) => byAt.get(price.at - 1));
-  if (!names.every((n) => n && n.type === "name")) return null;
+  let lost = 0;
+  const names = prices.map((price, i) => {
+    const above = byAt.get(price.at - 1);
+    if (above?.type === "name") return above;
+    const higher = byAt.get(price.at - 2);
+    const between = i
+      ? prices[i - 1].at === price.at - 2
+      : higher?.type !== "name";
+    if (above?.type !== "noise" || !between) return null;
+    lost += 1;
+    return undefined;
+  });
+  // Mostly named, or this isn't that layout
+  if (names.includes(null) || lost * 2 >= prices.length) return null;
+  const first = names.find(Boolean);
   // Lines before the first pair are the heading. Any other leftover isn't.
   const skipped = area.some(
-    (t) => t.type === "name" && !t.mod && t.at > names[0].at && !names.includes(t)
+    (t) => t.type === "name" && !t.mod && t.at > first.at && !names.includes(t)
   );
   return skipped ? null : names;
 };
@@ -143,7 +157,7 @@ const headingLike = (area, names) => {
   if (!first) return false;
   if (VENUE.test(first.name)) return true;
   const units = area.some((t) => t.type === "unit");
-  return !units && !first.counted && rest.length > 1 && rest.every((n) => n.counted);
+  return !units && !first.counted && rest.length > 1 && rest.every((n) => !n || n.counted);
 };
 
 // sure: the prices are all there, as their sum shows
@@ -159,7 +173,9 @@ export const pair = (area, prices, sure) => {
   let matched = true;
   if (loose.length) {
     const chosen = chooseNames(free, loose.length);
-    const under = !chosen.exact && alternating(free, loose);
+    const rows = alternating(free, loose);
+    // With a line lost, a matching count of names would include a stray one
+    const under = rows && (!chosen.exact || rows.includes(undefined)) && rows;
     names = under || chosen.names;
     // With every price there, extra names come from the heading
     if (sure && names.length > loose.length) {
@@ -169,7 +185,7 @@ export const pair = (area, prices, sure) => {
     matched =
       (under || chosen.exact) &&
       !(!under && chosen.dropped) &&
-      !(under && free.some((t) => t.type === "name" && t.at === under[0].at - 1));
+      !(under && free.some((t) => t.type === "name" && t.at === under[0]?.at - 1));
   } else if (owned.length) {
     // Every price is on its name's line, so a bare name between them lost one
     const first = owned[0].at;
