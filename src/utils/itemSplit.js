@@ -86,6 +86,7 @@ export const splitByItem = ({ rowData, people, bill }) => {
   const discounts = allocate(billCents(bill.discount), weights);
   const taxes = allocate(billCents(bill.tax), weights);
   const tips = allocate(billCents(bill.tip), weights);
+  const fees = allocate(billCents(bill.fees || 0), weights);
 
   return people.map(({ id, name }, index) => ({
     id,
@@ -95,8 +96,13 @@ export const splitByItem = ({ rowData, people, bill }) => {
     discount: toDollars(discounts[index]),
     tax: toDollars(taxes[index]),
     tip: toDollars(tips[index]),
+    fees: toDollars(fees[index]),
     total: toDollars(
-      subtotals[index] - discounts[index] + taxes[index] + tips[index]
+      subtotals[index] -
+        discounts[index] +
+        taxes[index] +
+        tips[index] +
+        fees[index]
     ),
   }));
 };

@@ -12,6 +12,7 @@ import {
   typeTaxPercentage,
 } from "../../utils/tax";
 import DiscountSection from "./DiscountSection";
+import FeeSection from "./FeeSection";
 import PeopleCount from "./PeopleCount";
 import TaxSection from "./TaxSection";
 import TipSection from "./TipSection";
@@ -19,14 +20,16 @@ import Totals from "./Totals";
 import { formatPercent } from "./percent";
 
 // The one line that stands for the folded controls
-const summarize = (bill, { tax, tip }) => {
+const summarize = (bill, { tax, tip, fees }) => {
   const dollarTax = bill.taxType === "absolute";
   const dollarTip = bill.tipType !== "percentage";
   const rate = isValidRate(bill.taxPercentage) ? bill.taxPercentage : 0;
   const discount = Math.min(toNumber(bill.discountPercentage), 100);
   const hasTax = dollarTax ? tax !== 0 : rate !== 0;
   const hasTip = dollarTip ? tip !== 0 : toNumber(bill.tip) !== 0;
-  if (!hasTax && !hasTip && !(discount > 0)) return "No tax or tip yet";
+  if (!hasTax && !hasTip && !(discount > 0) && !fees) {
+    return "No tax or tip yet";
+  }
 
   const taxText = dollarTax
     ? formatMoney(tax)
@@ -35,6 +38,7 @@ const summarize = (bill, { tax, tip }) => {
   return [
     `Tax ${taxText}`,
     `Tip ${tipText}`,
+    ...(fees ? [`Fees ${formatMoney(fees)}`] : []),
     ...(discount > 0 ? [`${formatPercent(discount)} off`] : []),
   ].join(" · ");
 };
@@ -94,6 +98,7 @@ const BillCard = ({
             discount={bill.discountPercentage}
             onChange={set("discountPercentage")}
           />
+          <FeeSection fees={bill.fees} onChange={set("fees")} />
           {bill.people.length < 2 && (
             <PeopleCount
               count={toNumber(bill.splitDivisor, 1)}

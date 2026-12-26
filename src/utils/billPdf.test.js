@@ -256,3 +256,38 @@ describe("who owes what", () => {
     expect(body[2][0].text).toBe(Array(3).fill("x".repeat(10)).join("\u200B"));
   });
 });
+
+test("lists fees after Tax and before Tip, only when there are any", () => {
+  expect(totalsRows({ fees: 0 }).map(([label]) => label)).not.toContain(
+    "Fees"
+  );
+  const rows = totalsRows({ fees: 3.42, total: 13.42 });
+  expect(rows.slice(3, 6).map(([label]) => label)).toEqual([
+    "Tax",
+    "Fees",
+    "Tip",
+  ]);
+  expect(rows[4]).toEqual(["Fees", "$3.42"]);
+});
+
+test.each([0, 3.42])("gives fees of %p their column by item", (fees) => {
+  const people = [
+    { id: "p0", name: "Alex" },
+    { id: "p1", name: "Bo" },
+  ];
+  const values = { ...bill, people, splitMode: "item", fees };
+  const { docDefinition } = buildBillPdf(
+    { ...values, ...calculateBill(values.rowData, values) },
+    now
+  );
+  const { table } = docDefinition.content.slice(-1)[0];
+  const headings = table.body[1].map((cell) => cell.text);
+  expect(headings).toEqual(
+    fees
+      ? ["Person", "Items", "Discount", "Tax", "Fees", "Tip", "Owes"]
+      : ["Person", "Items", "Discount", "Tax", "Tip", "Owes"]
+  );
+  table.body.forEach((row) => expect(row).toHaveLength(headings.length));
+  expect(table.widths).toHaveLength(headings.length);
+  if (fees) expect(table.body[2][4].text).toBe("$1.71");
+});

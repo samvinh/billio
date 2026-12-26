@@ -41,6 +41,7 @@ export const buildBillPdf = (bill, now) => {
     tax,
     taxEstimated,
     tip,
+    fees,
     total,
     tipType,
     tipPercentage,
@@ -137,6 +138,7 @@ export const buildBillPdf = (bill, now) => {
                 ],
                 ["Discounted Subtotal", money(subtotal - discount)],
                 [taxEstimated ? "Tax (estimated)" : "Tax", money(tax)],
+                ...(fees ? [["Fees", money(fees)]] : []),
                 [
                   "Tip",
                   tipType === "percentage"

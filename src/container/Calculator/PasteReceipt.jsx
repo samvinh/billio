@@ -21,10 +21,12 @@ import { formatPercent } from "./percent";
 import { useFitViewport } from "./useFitViewport";
 import "./PasteReceipt.css";
 
+// Name, label, and what its add button says
 const EXTRAS = [
-  ["discount", "Discount"],
-  ["tax", "Tax"],
-  ["tip", "Tip"],
+  ["discount", "Discount", "discount"],
+  ["tax", "Tax", "tax"],
+  ["fees", "Fees", "fee"],
+  ["tip", "Tip", "tip"],
 ];
 
 // One calm line over the lines: the most important of the reader's doubts
@@ -67,6 +69,7 @@ const describe = (name, bill) => {
   if (name === "discount") {
     return formatPercent(Math.min(Number(bill.discountPercentage), 100));
   }
+  if (name === "fees") return formatMoney(Number(bill.fees));
   if (name === "tip") {
     return bill.tipType === "percentage"
       ? formatPercent(bill.tip)
@@ -118,8 +121,10 @@ const SumCheck = ({ draft, values }) => {
             <p className="sum-detail">
               {formatMoney(Math.abs(difference) / 100)}{" "}
               {difference > 0 ? "more" : "less"} than the receipt
-              {(values.tax || values.tip || values.discount) &&
-                ", counting tax, tip and discount"}
+              {(values.tax || values.tip || values.discount || values.fees) &&
+                `, counting tax, ${
+                  values.fees ? "fees, " : ""
+                }tip and discount`}
               .
             </p>
           </>
@@ -127,7 +132,9 @@ const SumCheck = ({ draft, values }) => {
         {/* Helps to find which part is off */}
         {difference !== 0 &&
           draft.subtotal !== null &&
-          draft.subtotal !== itemCents && (
+          // Some receipts count their fees in the subtotal
+          draft.subtotal !== itemCents &&
+          draft.subtotal !== itemCents + (values.fees || 0) && (
             <p className="sum-detail is-hint">
               The lines add to {formatMoney(itemCents / 100)}; the receipt's
               subtotal is {formatMoney(draft.subtotal / 100)}.
@@ -531,14 +538,14 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
           </Button>
 
           <div className="receipt-extras">
-            {EXTRAS.map(([name, label]) =>
+            {EXTRAS.map(([name, label, added]) =>
               draft[name] === null ? (
                 <div className="extra" key={name}>
                   <Button
                     className="extra-button add-extra"
                     onClick={() => addExtra(name)}
                   >
-                    + Add {label.toLowerCase()}
+                    + Add {added}
                   </Button>
                 </div>
               ) : (
@@ -574,14 +581,20 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
                   {values.errors[name] && (
                     <p className="field-error">Enter an amount, 0 or more.</p>
                   )}
+                  {name === "fees" && draft.feeNames.length > 0 && (
+                    <p className="note fee-names">
+                      {draft.feeNames.join(", ")}
+                    </p>
+                  )}
                   {has[name] && values[name] !== null && (
                     <div className="replace">
                       <p className="note">
                         {keep[name]
-                          ? `Your bill's ${name} (${describe(
-                              name,
-                              bill
-                            )}) stays. This one isn't added.`
+                          ? `Your bill's ${name} (${describe(name, bill)}) ${
+                              name === "fees"
+                                ? "stay. These aren't"
+                                : "stays. This one isn't"
+                            } added.`
                           : `Replaces your bill's ${name} (${describe(
                               name,
                               bill

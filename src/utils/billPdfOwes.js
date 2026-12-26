@@ -6,6 +6,7 @@ import { summarizeSplit } from "./splitView";
 // a long item list carries on in another row. Line counts err on the high side.
 const MAX_ROW_LINES = 40;
 const LINE_EMS = 9; // the narrowest the item names get, in font sizes
+const FEE_LINE_EMS = 6; // the same beside a Fees column
 
 // pdfmake sizes a column to fit its longest word, so mark places where a very
 // long one may break (zero-width spaces). Ordinary words are left whole.
@@ -49,17 +50,17 @@ const itemLine = (item) => ({
 
 // How many lines an item's name may take. M, W and non-English characters are
 // about twice the width of most.
-const lineCount = (name) => {
+const lineCount = (name, lineEms) => {
   const wide = (name.match(/[MWmw@%]|[^\x20-\x7e]/g) || []).length;
   const ems = wide + (name.length - wide) * 0.65;
-  return Math.ceil(ems / LINE_EMS) || 1;
+  return Math.ceil(ems / lineEms) || 1;
 };
 
-const chunkItems = (items) => {
+const chunkItems = (items, lineEms) => {
   const chunks = [[]];
   let lines = 0;
   items.forEach((item) => {
-    const needed = lineCount(item.name);
+    const needed = lineCount(item.name, lineEms);
     if (lines > 0 && lines + needed > MAX_ROW_LINES) {
       chunks.push([]);
       lines = 0;
@@ -73,14 +74,16 @@ const chunkItems = (items) => {
 const nameText = (share) => ({ text: breakable(share.name) });
 
 // By item, one row per person with their amounts beside their name
-const itemRows = (share, showItemCosts) => {
+const itemRows = (share, showItemCosts, withFees) => {
   const amounts = [
     share.subtotal,
     -share.discount,
     share.tax,
+    ...(withFees ? [share.fees] : []),
     share.tip,
     share.total,
   ].map((dollars) => amountCell(dollars));
+  const lineEms = withFees ? FEE_LINE_EMS : LINE_EMS;
   if (!showItemCosts) return [[nameText(share), ...amounts]];
 
   if (share.items.length === 0) {
@@ -93,7 +96,7 @@ const itemRows = (share, showItemCosts) => {
     return [[{ stack: [nameText(share), none] }, ...amounts]];
   }
 
-  return chunkItems(share.items).map((items, index) => {
+  return chunkItems(share.items, lineEms).map((items, index) => {
     const name = nameText(share);
     if (index > 0) name.text += " (continued)";
     return [
@@ -110,13 +113,22 @@ export const whoOwesWhat = (bill) => {
 
   const { shares } = summarizeSplit({ rowData, people, bill, splitMode });
   const byItem = splitMode === "item";
+  const withFees = byItem && shares.some((share) => share.fees !== 0);
   const headings = byItem
-    ? ["Items", "Discount", "Tax", "Tip", "Owes"]
+    ? [
+        "Items",
+        "Discount",
+        "Tax",
+        ...(withFees ? ["Fees"] : []),
+        "Tip",
+        "Owes",
+      ]
     : ["Total"];
+  const lineEms = withFees ? FEE_LINE_EMS : LINE_EMS;
   const blanks = headings.slice(1).map(() => "");
 
   const rows = byItem
-    ? shares.flatMap((share) => itemRows(share, showItemCosts))
+    ? shares.flatMap((share) => itemRows(share, showItemCosts, withFees))
     : shares.map((share) => [nameText(share), amountCell(share.total)]);
 
   // One enormous name can't fit a page, so then rows have to be able to split
@@ -124,7 +136,9 @@ export const whoOwesWhat = (bill) => {
     byItem &&
     showItemCosts &&
     shares.some((share) =>
-      share.items.some((item) => lineCount(item.name) > MAX_ROW_LINES)
+      share.items.some(
+        (item) => lineCount(item.name, lineEms) > MAX_ROW_LINES
+      )
     );
 
   return [
@@ -162,8 +176,9 @@ export const whoOwesWhat = (bill) => {
         ],
       },
       layout: "lightHorizontalLines",
-      // Smaller than the rest by item, so that six columns fit
-      fontSize: byItem ? 10 : 12,
+      // Smaller than the rest by item, so that the columns fit. Smaller again
+      // for six-figure bills with a Fees column.
+      fontSize: byItem ? (withFees && total >= 100000 ? 8.5 : 10) : 12,
       margin: [0, 20, 0, 0],
     },
   ];

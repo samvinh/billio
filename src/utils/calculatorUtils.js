@@ -12,6 +12,7 @@ export const emptyBill = {
   taxPercentEstimated: false, // the percent is a state average
   tip: 0,
   tipType: "absolute", // or 'percentage'
+  fees: 0, // dollars
   splitDivisor: 1,
   splitMode: "even", // or 'item'
 };
@@ -115,9 +116,13 @@ export const calculateTax = (subtotal, discount, taxPercentage) => {
   return percentOf(taxableAmount, taxPercentage);
 };
 
-export const calculateTotal = (subtotal, discount, tax, tip) => {
+export const calculateTotal = (subtotal, discount, tax, tip, fees = 0) => {
   const cents =
-    toCents(subtotal) - toCents(discount) + toCents(tax) + toCents(Number(tip));
+    toCents(subtotal) -
+    toCents(discount) +
+    toCents(tax) +
+    toCents(Number(tip)) +
+    toCents(Number(fees));
   return cents / 100;
 };
 
@@ -161,7 +166,15 @@ export const isValidAmount = (dollars) =>
 // The whole bill in dollars, each part rounded to the cent
 export const calculateBill = (
   rowData,
-  { discountPercentage, taxPercentage, taxType, taxAmount, tip, tipType } = {}
+  {
+    discountPercentage,
+    taxPercentage,
+    taxType,
+    taxAmount,
+    tip,
+    tipType,
+    fees,
+  } = {}
 ) => {
   const subtotal = calculateSubtotal(rowData);
   const discount =
@@ -177,7 +190,11 @@ export const calculateBill = (
     (tipType === "percentage"
       ? calculatePercentageTip(subtotal, toNumber(tip))
       : toCents(toNumber(tip)) / 100) || 0;
-  const total = calculateTotal(subtotal, discount, tax, tipAmount) || 0;
+  // Added as they are: no percentage is worked out on them
+  const fee = toNumber(fees);
+  const feeAmount = isValidAmount(fee) ? toCents(fee) / 100 : 0;
+  const total =
+    calculateTotal(subtotal, discount, tax, tipAmount, feeAmount) || 0;
 
-  return { subtotal, discount, tax, tip: tipAmount, total };
+  return { subtotal, discount, tax, tip: tipAmount, fees: feeAmount, total };
 };

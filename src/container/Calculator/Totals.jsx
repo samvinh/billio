@@ -13,7 +13,7 @@ const Line = ({ label, amount, className = "" }) => (
 
 // The bill line by line, and each way's amount when it is split by number
 const Totals = ({ bill, amounts, splitDivisor, shares }) => {
-  const { subtotal, discount, tax, tip, total } = amounts;
+  const { subtotal, discount, tax, fees, tip, total } = amounts;
   const taxLabel =
     bill.taxType === "absolute"
       ? "Tax"
@@ -38,6 +38,7 @@ const Totals = ({ bill, amounts, splitDivisor, shares }) => {
         />
       )}
       <Line label={taxLabel} amount={tax} />
+      {fees !== 0 && <Line label="Fees" amount={fees} />}
       <Line label={tipLabel} amount={tip} />
       <Line label="Total" amount={total} className="grand-total" />
       {shares.length === 1 && <Line label={split} amount={shares[0].amount} />}

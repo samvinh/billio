@@ -599,3 +599,45 @@ test("fits the sheet above a phone's keyboard", async () => {
   expect([root.style.top, root.style.height]).toEqual(["40px", "300px"]);
   expect(root.classList.contains("has-keyboard")).toBe(true);
 });
+
+test("shows fees with their names, editable and removable", async () => {
+  parseReceipt.mockReturnValue(
+    found({
+      fees: [
+        { name: "Admin Fee (3.00%)", amount: 0.66 },
+        { name: "Delivery Fee", amount: 2 },
+      ],
+      total: 30.64,
+    })
+  );
+  await load();
+  await read();
+  expect(box("Fees").value).toBe("2.66");
+  screen.getByText("Admin Fee (3.00%), Delivery Fee");
+  expect(check()).toBe("Matches the receipt's total: $30.64");
+  change("Fees", "1");
+  expect(check()).toMatch(/\$28\.98.*\$1\.66 less.*counting tax, fees, tip/);
+  tap("Remove fees");
+  expect(check()).toMatch(/\$27\.98/);
+  tap("+ Add fee");
+  expect(document.activeElement).toBe(box("Fees"));
+  change("Fees", "2.66");
+  await add();
+  expect(saved("fees")).toBe("2.66");
+  expect(total()).toBe("Total$30.64");
+});
+
+test("says the bill's fees will be replaced, and can keep them", async () => {
+  parseReceipt.mockReturnValue(
+    found({ fees: [{ name: "Fee", amount: 2 }], total: 29.98 })
+  );
+  await load({ fees: "5" });
+  await read();
+  screen.getByText("Replaces your bill's fees ($5.00).");
+  fireEvent.click(box("Keep my bill's fees"));
+  screen.getByText("Your bill's fees ($5.00) stay. These aren't added.");
+  screen.getByText("$32.98");
+  await add();
+  expect(saved("fees")).toBe("5");
+  expect(total()).toBe("Total$32.98");
+});

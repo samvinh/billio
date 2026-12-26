@@ -907,6 +907,11 @@
   padding: 0 14px 0 12px;
 }
 
+/* A $ goes before the box, a % after */
+.percent-box span:first-child {
+  margin-right: 4px;
+}
+
 .people-count {
   display: flex;
   align-items: center;

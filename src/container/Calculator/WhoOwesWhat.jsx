@@ -42,6 +42,7 @@ const WhoOwesWhat = ({
   const [openId, setOpenId] = useState(null);
   // Everyone's breakdown has the same lines
   const discounted = shares.some((share) => share.discount !== 0);
+  const hasFees = shares.some((share) => share.fees !== 0);
 
   return (
     <section className="card owes-section" aria-labelledby="owes-label">
@@ -97,6 +98,7 @@ const WhoOwesWhat = ({
                         <Line label="Discount" amount={-share.discount} />
                       )}
                       <Line label="Tax" amount={share.tax} />
+                      {hasFees && <Line label="Fees" amount={share.fees} />}
                       <Line label="Tip" amount={share.tip} />
                     </>
                   )}

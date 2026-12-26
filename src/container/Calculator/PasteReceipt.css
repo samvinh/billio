@@ -314,6 +314,11 @@
   accent-color: var(--focus);
 }
 
+.fee-names {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
 .replace .note {
   margin-top: 4px;
 }

@@ -98,6 +98,7 @@ test("knows what the bill already has", () => {
     tax: false,
     tip: false,
     discount: false,
+    fees: false,
   });
   expect(
     billHas({
@@ -105,8 +106,9 @@ test("knows what the bill already has", () => {
       taxPercentage: 9.03,
       tip: 18,
       discountPercentage: 5,
+      fees: 3,
     })
-  ).toEqual({ tax: true, tip: true, discount: true });
+  ).toEqual({ tax: true, tip: true, discount: true, fees: true });
   expect(billHas({ taxType: "absolute", taxAmount: 0, tip: "" }).tax).toBe(
     false
   );
@@ -144,8 +146,10 @@ const makeValues = (next) => {
       ? Math.round(items / 10)
       : between(next, 1, 3000)
     : null;
-  const sumCents = items + (tax || 0) + (tip || 0) - (discount || 0);
-  return { lines, tax, tip, discount, sumCents };
+  const fees = maybe(0.4, 1, 2000);
+  const sumCents =
+    items + (tax || 0) + (tip || 0) + (fees || 0) - (discount || 0);
+  return { lines, tax, tip, discount, fees, sumCents };
 };
 
 const emptyWith = (next) => ({
@@ -154,6 +158,7 @@ const emptyWith = (next) => ({
   ...(chance(next, 0.5) && { taxPercentage: 9.03, taxState: "CA" }),
   ...(chance(next, 0.4) && { tip: 18, tipType: "percentage" }),
   ...(chance(next, 0.4) && { discountPercentage: 12.5 }),
+  ...(chance(next, 0.3) && { fees: 2.75 }),
 });
 
 test("an empty bill's total is the review's, to the cent", () => {
@@ -172,6 +177,7 @@ test("an empty bill's total is the review's, to the cent", () => {
         values.discount === null && {
           discountPercentage: 0,
         }),
+      ...(has.fees && values.fees === null && { fees: 0 }),
     };
     const blank = { id: "z", qty: 1, price: 0 };
     const plan = planReceipt(values, [blank], clean);
@@ -182,6 +188,7 @@ test("an empty bill's total is the review's, to the cent", () => {
     expect(cents(plan.after.total)).toBe(values.sumCents);
     expect(cents(total.tax)).toBe(values.tax || 0);
     expect(cents(total.tip)).toBe(values.tip || 0);
+    expect(cents(total.fees)).toBe(values.fees || 0);
     plan.rows.slice(0, values.lines.length).forEach((row, i) => {
       expect(lineTotalCents(row)).toBe(values.lines[i].cents);
       expect(Number.isInteger(row.qty)).toBe(true);
@@ -271,4 +278,35 @@ test("leaves out a total or subtotal below zero", () => {
     subtotal: null,
   });
   expect(createDraft({ total: 0 }).total).toBe(0);
+});
+
+test("adds a receipt's fees into one amount, or keeps the bill's", () => {
+  const draft = createDraft({
+    items: [{ name: "Soup", qty: 1, total: 10 }],
+    fees: [
+      { name: "Admin Fee (3.00%)", amount: 0.3 },
+      { name: "Delivery Fee", amount: 2 },
+      { name: "Waived", amount: 0 },
+      { name: "Fee", amount: 0 },
+    ],
+  });
+  expect(draft).toMatchObject({
+    fees: "2.30",
+    feeNames: ["Admin Fee (3.00%)", "Delivery Fee"],
+  });
+  const values = readDraft(draft);
+  expect(values).toMatchObject({ fees: 230, sumCents: 1230 });
+  const bill = { ...emptyBill, fees: 1 };
+  expect(planReceipt(values, [], bill).after).toMatchObject({
+    fees: 2.3,
+    total: 12.3,
+  });
+  expect(planReceipt(values, [], bill, { fees: true }).after).toMatchObject({
+    fees: 1,
+    total: 11,
+  });
+  expect(createDraft({ fees: [] }).fees).toBeNull();
+  expect(
+    createDraft({ fees: [{ name: "Fee", amount: 1 }] }).feeNames
+  ).toEqual([]);
 });

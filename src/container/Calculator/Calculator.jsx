@@ -30,6 +30,7 @@ import {
   calculateBill,
   calculateSplitShares,
   emptyBill,
+  isValidAmount,
   toNumber,
   parseSavedRows,
 } from "../../utils/calculatorUtils";
@@ -174,6 +175,8 @@ const Calculator = () => {
     const discountPercentage = toNumber(readItem("discountPercentage"));
     const tax = parseSavedTax(readItem);
     const tip = toNumber(readItem("tip"));
+    const savedFees = toNumber(readItem("fees"));
+    const fees = isValidAmount(savedFees) ? savedFees : 0;
     const splitDivisor = toNumber(readItem("splitDivisor"), 1);
     const tipType =
       readItem("tipType") === "percentage" ? "percentage" : "absolute";
@@ -194,6 +197,7 @@ const Calculator = () => {
       discountPercentage,
       ...tax,
       tip,
+      fees,
       splitDivisor,
       tipType,
       splitMode,
@@ -229,6 +233,7 @@ const Calculator = () => {
     writeItem("savedTaxRates", JSON.stringify(state.savedTaxRates));
     writeItem("taxPercentEstimated", state.taxPercentEstimated);
     writeItem("tip", state.tip);
+    writeItem("fees", state.fees);
     writeItem("splitDivisor", state.splitDivisor);
     writeItem("splitMode", state.splitMode);
     writeItem("showItemCosts", state.showItemCosts);
@@ -244,6 +249,7 @@ const Calculator = () => {
     state.discountPercentage,
     state.tip,
     state.tipType,
+    state.fees,
     state.splitDivisor,
     state.splitMode,
     state.showItemCosts,

@@ -5,6 +5,7 @@ const read = (...lines) => parseReceipt(lines.join("\n"));
 const item = (name, total, qty = 1) => ({ name, qty, total });
 const empty = {
   items: [],
+  fees: [],
   discount: null,
   tax: null,
   tip: null,
@@ -32,6 +33,7 @@ test("reads names and prices that alternate", () => {
       "Thank you!"
     )
   ).toEqual({
+    fees: [],
     items: [item("Garden Salad", 8.25), item("Fish Tacos", 14, 2)],
     discount: null,
     tax: 1.78,
@@ -92,6 +94,7 @@ test("reads names as one block and prices as another, with misreads", () => {
       "15.64"
     )
   ).toEqual({
+    fees: [],
     items: [
       item("6 Wing Basket & Ranch Dip", 8.99),
       item("L Potato Tots", 4.49),
@@ -168,10 +171,57 @@ test("adds a discount under the subtotal to a coupon above it", () => {
   ).toMatchObject({ discount: 3, total: 7.1, problems: [] });
 });
 
-test("lists a delivery fee as an item", () => {
-  expect(
-    read("Pizza 14.00", "Delivery Fee 3.00", "Total 17.00").items
-  ).toEqual([item("Pizza", 14), item("Delivery Fee", 3)]);
+const fee = (name, amount) => ({ name, amount });
+
+test("lists a delivery fee as a fee, not an item", () => {
+  const receipt = read("Pizza 14.00", "Delivery Fee 3.00", "Total 17.00");
+  expect(receipt.items).toEqual([item("Pizza", 14)]);
+  expect(receipt).toMatchObject({
+    fees: [fee("Delivery Fee", 3)],
+    total: 17,
+    problems: [],
+  });
+});
+
+test("reads a labeled surcharge under the subtotal as a fee", () => {
+  const receipt = read(
+    "Pierogi 7.00",
+    "Lemonade 3.00",
+    "Goulash 10.00",
+    "Duck Confit 34.00",
+    "Short Rib 25.00",
+    "Gnocchi 17.00",
+    "Schnitzel 18.00",
+    "Subtotal 114.00",
+    "Admin Fee (3.00%) $3.42",
+    "Tax 7.11",
+    "Total 124.53"
+  );
+  expect(receipt.items).toHaveLength(7);
+  expect(receipt).toMatchObject({
+    fees: [fee("Admin Fee (3.00%)", 3.42)],
+    tax: 7.11,
+    tip: null,
+    subtotal: 114,
+    total: 124.53,
+    problems: [],
+  });
+});
+
+test("keeps a service charge and gratuity as tip", () => {
+  const receipt = read(
+    "Ramen 20.00",
+    "Subtotal 20.00",
+    "Service Charge 3.60",
+    "Total 23.60"
+  );
+  expect(receipt).toMatchObject({ tip: 3.6, fees: [] });
+});
+
+test("reports no items when every line is a fee", () => {
+  const receipt = read("Delivery Fee 3.00", "Total 3.00");
+  expect(receipt.items).toEqual([]);
+  expect(receipt.problems).toContain("no-items");
 });
 
 test("repairs a dollar sign read as a 5 when the sums confirm it", () => {
@@ -215,7 +265,8 @@ describe("totals printed as a block", () => {
       "Total",
       ...amounts("2.40", "1.20", "33.60")
     );
-    expect(receipt.items[2]).toEqual(item("Staff Benefit", 1.2));
+    expect(receipt.items).toHaveLength(2);
+    expect(receipt.fees).toEqual([{ name: "Staff Benefit", amount: 1.2 }]);
     expect(receipt).toMatchObject({ tax: 2.4, total: 33.6, problems: [] });
   });
 

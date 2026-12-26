@@ -36,8 +36,15 @@ export const createDraft = (receipt) => {
     const cents = foundCents(value);
     return cents !== null && cents >= least ? asText(cents) : null;
   };
+  const fees = (receipt?.fees || []).filter((fee) => sumCents(fee?.amount) > 0);
+  const feeCents = sum(fees.map((fee) => sumCents(fee.amount)));
   return {
     items: (receipt?.items || []).map((item, i) => draftLine(i, item || {})),
+    fees: feeCents ? asText(feeCents) : null,
+    // "Fee" is what the reader calls one that had no name
+    feeNames: fees
+      .map((fee) => String(fee.name ?? "").trim())
+      .filter((name) => name && name !== "Fee"),
     discount: box(receipt?.discount, 1),
     tax: box(receipt?.tax, 0),
     tip: box(receipt?.tip, 1),
@@ -102,11 +109,13 @@ export const readDraft = (draft) => {
   const tax = extra("tax");
   const tip = extra("tip");
   const discount = extra("discount");
+  const fees = extra("fees");
 
   const sumCents =
     sum(lines.map((line) => line.cents)) +
     (tax || 0) +
-    (tip || 0) -
+    (tip || 0) +
+    (fees || 0) -
     (discount || 0);
 
   return {
@@ -116,6 +125,7 @@ export const readDraft = (draft) => {
     tax,
     tip: tip || null,
     discount: discount || null,
+    fees: fees || null,
     sumCents,
     errors,
     isValid: Object.keys(errors).length === 0,
@@ -150,17 +160,19 @@ export const billHas = ({
   taxPercentage,
   tip,
   discountPercentage,
+  fees,
 }) => ({
   tax: toNumber(taxType === "absolute" ? taxAmount : taxPercentage) > 0,
   tip: toNumber(tip) > 0,
   discount: toNumber(discountPercentage) > 0,
+  fees: toNumber(fees) > 0,
 });
 
 // The rows to add, the settings to change, and the bill that results. keep says
-// which of the bill's own tax, tip and discount stay.
+// which of the bill's own tax, fees, tip and discount stay.
 export const planReceipt = (values, rows, bill, keep = {}) => {
   const has = billHas(bill);
-  const uses = (name) => values[name] !== null && !(keep[name] && has[name]);
+  const uses = (name) => values[name] != null && !(keep[name] && has[name]);
   const added = values.lines.map(toRow);
   const settings = {};
   let discountLine = false;
@@ -174,6 +186,7 @@ export const planReceipt = (values, rows, bill, keep = {}) => {
   if (uses("tip")) {
     Object.assign(settings, { tipType: "absolute", tip: values.tip / 100 });
   }
+  if (uses("fees")) settings.fees = values.fees / 100;
   if (uses("discount")) {
     // A percent would also come off items that were there before
     const percent = rows.every(isUntouched)

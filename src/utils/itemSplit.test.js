@@ -5,7 +5,7 @@ import { splitByItem } from "./itemSplit";
 const cents = (dollars) => Math.round(dollars * 100);
 const sumOf = (list, key) =>
   list.reduce((total, entry) => total + cents(entry[key]), 0);
-const PARTS = ["subtotal", "discount", "tax", "tip", "total"];
+const PARTS = ["subtotal", "discount", "tax", "tip", "fees", "total"];
 
 const people = (count) =>
   Array.from({ length: count }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
@@ -75,10 +75,11 @@ const brokenRules = (rowData, diners, bill, result) => {
         cents(person.subtotal) -
           cents(person.discount) +
           cents(person.tax) +
-          cents(person.tip),
+          cents(person.tip) +
+          cents(person.fees),
       "person total"
     );
-    ["discount", "tax", "tip"].forEach((part) => {
+    ["discount", "tax", "tip", "fees"].forEach((part) => {
       // less than 1 cent from the exact proportion
       const gap =
         BigInt(cents(person[part])) * whole -
@@ -130,6 +131,7 @@ describe("worked examples", () => {
       discount: 5,
       tax: 3.6,
       tip: 10,
+      fees: 0,
       total: 58.6,
     });
     expect(column(result, "subtotal")).toEqual([26, 18, 6]);
@@ -270,6 +272,29 @@ test("stays exact for many large shared items", () => {
   expectRules(rows, people(50), usual);
 });
 
+test("shares a fee by what each person ordered", () => {
+  const diners = people(7);
+  const rows = [7, 3, 10, 34, 25, 17, 18].map((price, i) =>
+    item(`i${i}`, price, [diners[i].id])
+  );
+  const options = { taxType: "absolute", taxAmount: 7.11, fees: 3.42 };
+  const { bill, result } = expectRules(rows, diners, options);
+  expect(bill).toMatchObject({ subtotal: 114, total: 124.53 });
+  // The $3.00 drink pays 9 cents, not a seventh
+  expect(column(result, "fees")).toEqual([
+    0.21, 0.09, 0.3, 1.02, 0.75, 0.51, 0.54,
+  ]);
+  expect(column(result, "tax")).toEqual([
+    0.44, 0.19, 0.62, 2.12, 1.56, 1.06, 1.12,
+  ]);
+});
+
+test("shares a fee evenly when nobody has any items", () => {
+  const { result } = expectRules([], trio, { fees: 1 });
+  expect(column(result, "fees")).toEqual([0.34, 0.33, 0.33]);
+  expect(column(result, "total")).toEqual([0.34, 0.33, 0.33]);
+});
+
 test("keeps every rule over 5,000 random bills", () => {
   let seed = 12345;
   const random = () => {
@@ -300,6 +325,7 @@ test("keeps every rule over 5,000 random bills", () => {
       taxPercentage: pick(["", 0, 8.25, 9.875, 20]),
       tip: pick(["", 0, 0.01, 1.005, 15, 18.5, 1000]),
       tipType: pick(["absolute", "percentage"]),
+      fees: pick(["", 0, 0.01, 3.42, 25, 1234.57]),
     };
 
     const { bill, result } = split(rows, diners, options);

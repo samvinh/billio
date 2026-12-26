@@ -257,7 +257,7 @@ const joinSizes = (lines) =>
     return joined;
   }, []);
 
-// A fee listed up with the items is one of them
+// A fee listed up with the items is added up with them, and listed as a fee
 const feesAsItems = (tokens) => {
   const totals = ["subtotal", "tax", "tip", "total"];
   const stop = tokens.findIndex(
@@ -266,7 +266,7 @@ const feesAsItems = (tokens) => {
   const listed = (i) =>
     Boolean(tokens[i]) && tokens[i].kind === "fee" && (stop < 0 || i < stop);
   return tokens.map((token, i) => {
-    if (listed(i)) return { ...nameToken(token.text), mod: "" };
+    if (listed(i)) return { ...nameToken(token.text), mod: "", fee: true };
     // Its amount stays on its line
     return listed(i - 1) && token.hint === "fee"
       ? { ...token, hint: "", owned: true }

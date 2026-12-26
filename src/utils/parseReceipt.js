@@ -1,6 +1,7 @@
 // Copied receipt text as bill items. Money is in dollars, null when not found.
-// parseReceipt(text) gives { items: [{ name, qty, total }], discount, tax, tip,
-// subtotal, total, problems: [] }.
+// parseReceipt(text) gives { items: [{ name, qty, total }], fees: [{ name,
+// amount }], discount, tax, tip, subtotal, total, problems: [] }. Surcharges and
+// delivery fees are fees; a service charge or gratuity is in tip.
 import { isConfirmed } from "./receiptChecks";
 import { tokenize } from "./receiptLines";
 import { chooseNames, itemArea, pair } from "./receiptNames";
@@ -188,7 +189,7 @@ const sortCharges = (charges, labels, tokens, { subtotal, total }) => {
       const word = words[i];
       const kind = hint || word?.kind || "tax";
       if (!charge.cents) return;
-      const name = kind === "fee" && word?.text;
+      const name = kind === "fee" && word?.text.replace(/[\s:.=-]+$/, "");
       out[kind].push({ cents: charge.cents, name: name || "Fee" });
     });
   // A line we don't know is only surely a fee when there is a tax line too, and
@@ -246,6 +247,7 @@ const buildItems = (pairs, tokens, fix) => {
       qty: name ? name.qty : 1,
       counted: Boolean(name && name.counted),
       at: (name || price).at,
+      fee: Boolean(name && name.fee),
       cents,
     });
   });
@@ -283,8 +285,9 @@ export const parseReceipt = (text) => {
     tokens.filter((t) => t.type === "unit")
   );
   const sorted = sortCharges(charges, facts.labels, tokens, answer);
+  // Added up with the items, and listed apart at the end
   sorted.fee.forEach(({ name, cents }) =>
-    built.items.push({ name, qty: 1, cents })
+    built.items.push({ name, qty: 1, cents, fee: true })
   );
   const extra = {
     tax: sorted.tax.map((c) => c.cents),
@@ -326,12 +329,22 @@ export const parseReceipt = (text) => {
     problems.push("too-long");
   }
 
+  // A fee with no price, or one taken off, stays in the list to be checked
+  const isFee = (item) => item.fee && item.cents > 0;
+  const items = built.items.filter((item) => !isFee(item));
+  if (!items.length && !problems.includes("no-items")) {
+    problems.unshift("no-items");
+  }
+
   return {
-    items: built.items.map(({ name, qty, cents }) => ({
+    items: items.map(({ name, qty, cents }) => ({
       name,
       qty,
       total: dollars(cents),
     })),
+    fees: built.items
+      .filter(isFee)
+      .map(({ name, cents }) => ({ name, amount: dollars(cents) })),
     discount: discounts.length ? dollars(money.discount) : null,
     tax: extra.tax.length ? dollars(money.tax) : null,
     tip: extra.tip.length ? dollars(money.tip) : null,
