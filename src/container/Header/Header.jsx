@@ -2,8 +2,8 @@ import React from "react";
 import Button from "@mui/material/Button";
 import "./Header.css";
 
-// The brand, Clear all and the bill's name
-const Header = ({ billName, onBillNameChange, onClear }) => (
+// The brand, Bills, Clear all and the bill's name
+const Header = ({ billName, onBillNameChange, onClear, onBills }) => (
   <header className="app-header">
     <div className="column header-container">
       <div className="brand-row">
@@ -16,9 +16,14 @@ const Header = ({ billName, onBillNameChange, onClear }) => (
           />
           Billio
         </h1>
-        <Button className="clear-all" color="inherit" onClick={onClear}>
-          Clear all
-        </Button>
+        <div className="header-actions">
+          <Button className="header-button" color="inherit" onClick={onBills}>
+            Bills
+          </Button>
+          <Button className="clear-all" color="inherit" onClick={onClear}>
+            Clear all
+          </Button>
+        </div>
       </div>
       <label className="visually-hidden" htmlFor="billName">
         Bill name

@@ -53,6 +53,7 @@ const BillCard = ({
   splitDivisor,
   shares,
   onChange,
+  textSplit,
 }) => {
   const set = (name) => (value) =>
     onChange((prev) => ({ ...prev, [name]: value }));
@@ -113,6 +114,7 @@ const BillCard = ({
         splitDivisor={splitDivisor}
         shares={shares}
       />
+      {textSplit}
     </section>
   );
 };

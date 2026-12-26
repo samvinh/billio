@@ -1,6 +1,6 @@
 import { createRowId, emptyBill, getRowData } from "../utils/calculatorUtils";
 import { removeFromRows } from "../utils/people";
-import { clearStorage, readItem, writeItem } from "../utils/storage";
+import { clearStorage } from "../utils/storage";
 
 // Handle adding an item to the grid
 export const handleAddItem = (gridRef, syncRows) => () => {
@@ -24,10 +24,10 @@ export const handleAddReceipt = (gridRef, syncRows) => (rows, blank) => {
   syncRows();
 };
 
-// Handle clearing all data
+// Handle clearing the open bill. Saved bills and preferences stay.
 export const handleClearData = (gridRef, setState) => () => {
   const userConfirmed = window.confirm(
-    "Are you sure you want to clear all data? This action cannot be undone."
+    "Clear this bill? It will be deleted for good. Your other saved bills stay."
   );
 
   if (!userConfirmed) return;
@@ -39,15 +39,7 @@ export const handleClearData = (gridRef, setState) => () => {
   gridRef.current.api.applyTransaction({
     remove: rowData,
   });
-  // These are preferences, so they stay
-  const kept = ["showItemCosts", "taxState", "savedTaxRates"].map((key) => [
-    key,
-    readItem(key),
-  ]);
   clearStorage();
-  kept.forEach(([key, value]) => {
-    if (value !== null) writeItem(key, value);
-  });
   setState({ ...emptyBill, rowData: [] });
 };
 

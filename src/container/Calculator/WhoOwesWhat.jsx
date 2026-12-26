@@ -38,6 +38,7 @@ const WhoOwesWhat = ({
   byItem,
   showItemCosts,
   onShowItemCostsChange,
+  textSplit,
 }) => {
   const [openId, setOpenId] = useState(null);
   // Everyone's breakdown has the same lines
@@ -114,6 +115,7 @@ const WhoOwesWhat = ({
           {formatMoney(sumDollars(shares.map((share) => share.total)))}
         </span>
       </div>
+      {textSplit}
     </section>
   );
 };

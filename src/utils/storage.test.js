@@ -12,11 +12,20 @@ test("reads, writes and clears saved values", () => {
   expect(readItem("tip")).toBeNull();
 });
 
+test("clears only the open bill", () => {
+  const kept = ["savedBills", "showItemCosts", "taxState", "savedTaxRates"];
+  [...kept, "rowData", "people"].forEach((key) => writeItem(key, "x"));
+  clearStorage();
+  kept.forEach((key) => expect(readItem(key)).toBe("x"));
+  expect(readItem("rowData")).toBeNull();
+  expect(readItem("people")).toBeNull();
+});
+
 test("does not throw when storage is full or blocked", () => {
   const fail = () => {
     throw new Error("blocked");
   };
-  ["getItem", "setItem", "clear"].forEach((method) =>
+  ["getItem", "setItem", "removeItem"].forEach((method) =>
     jest.spyOn(Storage.prototype, method).mockImplementation(fail)
   );
 

@@ -1,0 +1,76 @@
+.bills-new.bills-new {
+  margin-top: 0;
+}
+
+.bills-empty {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.bills-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bills-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.bill-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bill-title {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.bill-total {
+  font-weight: 700;
+  text-align: right;
+}
+
+.bill-date {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.bill-now {
+  color: var(--focus);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* Below the row and apart, so opening isn't tapped by mistake */
+.bill-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.bill-actions .text-action.text-action {
+  margin: 0;
+}
+
+.bill-actions .is-delete-bill.is-delete-bill {
+  color: var(--danger);
+}
+
+.bills-hint {
+  margin-top: 16px;
+}
