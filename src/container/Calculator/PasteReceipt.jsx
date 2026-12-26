@@ -19,6 +19,8 @@ import { formatMoney } from "../../utils/money";
 import { isTaxEstimated } from "../../utils/tax";
 import { formatPercent } from "./percent";
 import { useFitViewport } from "./useFitViewport";
+import { usePhotoRead } from "./usePhotoRead";
+import PhotoScreen from "./PhotoScreen";
 import "./PasteReceipt.css";
 
 // Name, label, and what its add button says
@@ -243,9 +245,18 @@ const Line = ({
   );
 };
 
-// Paste a receipt's text, check what was read, then add it to the bill. The
-// text lives only here, and goes when this is unmounted.
-const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
+// Paste a receipt's text or scan a photo of it, check what was read, then add it
+// to the bill. Text and photo live only here, and go when this is unmounted.
+const PasteReceipt = ({
+  open,
+  photo,
+  bill,
+  rows,
+  onPickPhoto,
+  onAdd,
+  onClose,
+  onExited,
+}) => {
   const [text, setText] = useState("");
   const [draft, setDraft] = useState(null);
   const [readText, setReadText] = useState(null); // what the draft came from
@@ -254,6 +265,7 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
   const [keep, setKeep] = useState({});
   const [removed, setRemoved] = useState(null); // the last one, for Undo
   const [atTotal, setAtTotal] = useState(null); // the line total in use
+  const [photoShown, setPhotoShown] = useState(false); // full width
   const headingRef = useRef();
   const textRef = useRef();
   const listRef = useRef();
@@ -270,17 +282,50 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
   const fit = useFitViewport();
   const canPaste = Boolean(navigator.clipboard?.readText);
 
+  const readDraftFrom = (source) => {
+    try {
+      return createDraft(parseReceipt(source));
+    } catch {
+      return createDraft(null);
+    }
+  };
+
+  const startReview = (next) => {
+    nextKey.current = next.items.length;
+    setDraft(next);
+    setKeep({});
+    setRemoved(null);
+    setAtTotal(null);
+    setPhotoShown(false);
+    setReviewing(true);
+  };
+
+  const reader = usePhotoRead(photo, (found) => {
+    const next = readDraftFrom(found);
+    if (next.items.length === 0) return "no-items";
+    setReadText(null); // the draft no longer comes from the pasted text
+    startReview(next);
+    return null;
+  });
+  const { status } = reader;
+  const screen = reviewing ? "review" : status?.state || "paste";
+
   // Where focus goes on a new step. A phone's keyboard is left down at first,
   // so the whole sheet can be seen.
   const focusStep = () => {
-    if (!reviewing && !touch) textRef.current?.focus();
+    if (screen === "paste" && !touch) textRef.current?.focus();
     else headingRef.current?.focus();
   };
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) focusStep();
     shown.current = true;
-  }, [reviewing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const close = () => {
+    reader.stop();
+    onClose();
+  };
 
   const changeText = (value) => {
     setText(value);
@@ -298,26 +343,19 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
 
   const read = () => {
     // Coming back to the same text keeps what was corrected
-    if (text !== readText) {
-      let next;
-      try {
-        next = createDraft(parseReceipt(text));
-      } catch {
-        next = createDraft(null);
-      }
-      if (next.items.length === 0) {
-        setDraft(null);
-        setReadText(null);
-        setNothingFound(true);
-        return;
-      }
-      nextKey.current = next.items.length;
-      setDraft(next);
-      setReadText(text);
-      setKeep({});
-      setRemoved(null);
+    if (text === readText) {
+      setReviewing(true);
+      return;
     }
-    setReviewing(true);
+    const next = readDraftFrom(text);
+    if (next.items.length === 0) {
+      setDraft(null);
+      setReadText(null);
+      setNothingFound(true);
+      return;
+    }
+    setReadText(text);
+    startReview(next);
   };
 
   const changeLine = (key, change) =>
@@ -464,7 +502,7 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
       maxWidth="sm"
       // A stray click beside the sheet doesn't throw away what's in it
       onClose={(e, reason) => {
-        if (reason !== "backdropClick" || !text) onClose();
+        if (reason !== "backdropClick" || (!text && !photo)) close();
       }}
       disableRestoreFocus
       transitionDuration={still ? 0 : undefined}
@@ -479,14 +517,20 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
           tabIndex={-1}
           aria-describedby={reviewing ? "receipt-lead" : undefined}
         >
-          {reviewing ? "Check the receipt" : "Paste receipt"}
+          {reviewing
+            ? "Check the receipt"
+            : status
+              ? "Scan receipt"
+              : "Paste receipt"}
         </h2>
-        <Button className="text-action" onClick={onClose}>
+        <Button className="text-action" onClick={close}>
           Cancel
         </Button>
       </header>
 
-      {!reviewing ? (
+      {screen !== "paste" && screen !== "review" ? (
+        <PhotoScreen status={status} url={reader.url} />
+      ) : screen === "paste" ? (
         <div className="receipt-body is-paste" key="paste">
           <p id="receipt-how">
             In Photos, press and hold the receipt's text, select it and copy.
@@ -522,6 +566,20 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
         </div>
       ) : (
         <div className="receipt-body" key="review">
+          {status && reader.url && (
+            <div className="receipt-photo">
+              <button
+                type="button"
+                className="photo-toggle"
+                aria-expanded={photoShown}
+                onClick={() => setPhotoShown((shown) => !shown)}
+              >
+                {!photoShown && <img src={reader.url} alt="" />}
+                {photoShown ? "Hide photo" : "View photo"}
+              </button>
+              {photoShown && <img src={reader.url} alt="Your receipt" />}
+            </div>
+          )}
           <p id="receipt-lead" className="receipt-lead">
             {leadLine(draft.problems)}
           </p>
@@ -633,58 +691,86 @@ const PasteReceipt = ({ open, bill, rows, onAdd, onClose, onExited }) => {
         </div>
       )}
 
-      <footer className="receipt-footer">
-        {reviewing ? (
-          <>
-            <SumCheck draft={draft} values={values} />
-            {!values.isValid && (
-              <p className="field-error">Fix the marked boxes to add.</p>
-            )}
-            <div className="receipt-actions">
-              {showNext ? (
-                <Button
-                  className="back-button"
-                  // Keeps the keyboard up for the next name
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => focusName(atIndex + 1)}
-                >
-                  Next
-                </Button>
-              ) : (
-                <Button
-                  className="back-button"
-                  onClick={() => setReviewing(false)}
-                >
-                  Back
-                </Button>
-              )}
-              <Button
-                className="primary-button"
-                variant="contained"
-                color="primary"
-                disabled={!values.isValid || count === 0}
-                onClick={add}
-              >
-                {count === 0
-                  ? "Add items to bill"
-                  : `Add ${count} ${count === 1 ? "item" : "items"} to bill`}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div className="receipt-actions">
+      {(screen === "failed" || screen === "done") && (
+        <footer className="receipt-footer">
+          <div className="receipt-actions is-stacked">
             <Button
               className="primary-button"
               variant="contained"
               color="primary"
-              disabled={!text.trim()}
-              onClick={read}
+              onClick={onPickPhoto}
             >
-              Read receipt
+              Try another photo
             </Button>
+            <Button className="back-button" onClick={reader.forget}>
+              Paste text instead
+            </Button>
+            {screen === "done" && (
+              <Button
+                className="back-button"
+                onClick={() => setReviewing(true)}
+              >
+                Back to your items
+              </Button>
+            )}
           </div>
-        )}
-      </footer>
+        </footer>
+      )}
+
+      {(screen === "paste" || screen === "review") && (
+        <footer className="receipt-footer">
+          {reviewing ? (
+            <>
+              <SumCheck draft={draft} values={values} />
+              {!values.isValid && (
+                <p className="field-error">Fix the marked boxes to add.</p>
+              )}
+              <div className="receipt-actions">
+                {showNext ? (
+                  <Button
+                    className="back-button"
+                    // Keeps the keyboard up for the next name
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => focusName(atIndex + 1)}
+                  >
+                    Next
+                  </Button>
+                ) : (
+                  <Button
+                    className="back-button"
+                    onClick={() => setReviewing(false)}
+                  >
+                    Back
+                  </Button>
+                )}
+                <Button
+                  className="primary-button"
+                  variant="contained"
+                  color="primary"
+                  disabled={!values.isValid || count === 0}
+                  onClick={add}
+                >
+                  {count === 0
+                    ? "Add items to bill"
+                    : `Add ${count} ${count === 1 ? "item" : "items"} to bill`}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="receipt-actions">
+              <Button
+                className="primary-button"
+                variant="contained"
+                color="primary"
+                disabled={!text.trim()}
+                onClick={read}
+              >
+                Read receipt
+              </Button>
+            </div>
+          )}
+        </footer>
+      )}
     </Dialog>
   );
 };

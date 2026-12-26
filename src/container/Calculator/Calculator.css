@@ -80,9 +80,15 @@
 }
 
 /* Quiet, under Add item. Only as wide as its words, against stray taps. */
-.paste-receipt.paste-receipt {
+.receipt-starts {
   display: flex;
-  margin: 4px auto -8px;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 -8px;
+}
+
+.receipt-starts .text-action.text-action {
+  margin: 0;
   padding: 0 16px;
   font-weight: 400;
 }

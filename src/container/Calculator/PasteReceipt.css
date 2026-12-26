@@ -100,6 +100,64 @@
   margin-bottom: 10px;
 }
 
+/* The photo: previewed while read, and on call while checking */
+.receipt-body.is-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.receipt-body.is-photo .receipt-alert {
+  text-align: left;
+}
+
+.photo-preview {
+  align-self: center;
+  max-width: 100%;
+  max-height: 45vh;
+  border-radius: 10px;
+}
+
+.photo-progress {
+  flex-shrink: 0;
+  height: 8px !important;
+  border-radius: 4px;
+}
+
+.receipt-photo {
+  margin-bottom: 8px;
+}
+
+.photo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--focus);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.photo-toggle img {
+  width: 44px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.receipt-photo > img {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+
 /* One row a line: qty, name, total and remove */
 .line-headings,
 .receipt-line {
@@ -375,6 +433,20 @@
 
 .receipt-actions .primary-button.primary-button {
   flex: 1;
+}
+
+.receipt-actions.is-stacked {
+  flex-direction: column;
+}
+
+.receipt-actions.is-stacked .primary-button.primary-button {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-progress span {
+    transition: none !important;
+  }
 }
 
 /* Short screens: the list needs the room more than the hint does */

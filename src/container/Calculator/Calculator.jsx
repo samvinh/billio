@@ -148,10 +148,14 @@ const Calculator = () => {
   const gridBoxRef = useRef();
   const addButtonRef = useRef();
   const pasteButtonRef = useRef();
+  const scanButtonRef = useRef();
+  const photoInputRef = useRef();
+  const openerRef = useRef(); // the button the sheet came from
 
   // The paste receipt sheet: its component once loaded, until it has closed
   const [ReceiptSheet, setReceiptSheet] = useState(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [photo, setPhoto] = useState(null); // { file }, new at each pick
 
   // The open cell, for the button under the rows and for scrolling
   const [openCell, setOpenCell] = useState(null);
@@ -320,18 +324,31 @@ const Calculator = () => {
     if (isButton(e)) gridRef.current.api.stopEditing();
   };
 
-  const openReceipt = async () => {
+  const openReceipt = async (file) => {
     gridRef.current.api.stopEditing();
     blankRow.settle(true);
     try {
       const { default: Sheet } = await loadReceiptSheet();
       setReceiptSheet(() => Sheet);
+      setPhoto(file ? { file } : null);
       setReceiptOpen(true);
     } catch {
       window.alert(
-        "Paste receipt couldn't be opened. Please check your connection and try again."
+        `${
+          file ? "Scan" : "Paste"
+        } receipt couldn't be opened. Please check your connection and try again.`
       );
     }
+  };
+
+  // The phone's own picker. Nothing changes until a photo is chosen.
+  const pickPhoto = () => photoInputRef.current.click();
+  const handlePhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same photo can be picked again
+    if (!file) return;
+    if (!receiptOpen) openerRef.current = scanButtonRef;
+    openReceipt(file);
   };
 
   // All at once: the rows through the grid, then tax, tip and discount
@@ -351,7 +368,8 @@ const Calculator = () => {
 
   const handleReceiptGone = () => {
     setReceiptSheet(null); // drops the pasted text
-    pasteButtonRef.current?.focus({ preventScroll: true });
+    setPhoto(null);
+    openerRef.current?.current?.focus({ preventScroll: true });
   };
 
   const handleSelectButton = () => {
@@ -570,15 +588,36 @@ const Calculator = () => {
               {isNext ? "Next item" : "+ Add item"}
             </Button>
             {!selecting && (
-              <Button
-                ref={pasteButtonRef}
-                className="text-action paste-receipt"
-                onMouseDown={keepCellOpen}
-                onClick={openReceipt}
-              >
-                Paste receipt
-              </Button>
+              <div className="receipt-starts">
+                <Button
+                  ref={scanButtonRef}
+                  className="text-action scan-receipt"
+                  onMouseDown={keepCellOpen}
+                  onClick={pickPhoto}
+                >
+                  Scan receipt
+                </Button>
+                <Button
+                  ref={pasteButtonRef}
+                  className="text-action paste-receipt"
+                  onMouseDown={keepCellOpen}
+                  onClick={() => {
+                    openerRef.current = pasteButtonRef;
+                    openReceipt();
+                  }}
+                >
+                  Paste receipt
+                </Button>
+              </div>
             )}
+            <input
+              ref={photoInputRef}
+              className="photo-input"
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handlePhoto}
+            />
           </section>
           <div
             className="after-items"
@@ -635,6 +674,8 @@ const Calculator = () => {
         {ReceiptSheet && (
           <ReceiptSheet
             open={receiptOpen}
+            photo={photo}
+            onPickPhoto={pickPhoto}
             bill={state}
             rows={state.rowData}
             onAdd={handleReceipt}
