@@ -580,3 +580,76 @@ describe("one unusable line", () => {
     }
   );
 });
+
+describe("large bills and unit prices", () => {
+  test.each([".", ","])("reads six figures with a %s for cents", (mark) => {
+    const got = read(
+      `Banquet 120000${mark}00`,
+      "Toast 500.00",
+      `Subtotal 120500${mark}00`,
+      "Tax 100.00",
+      "Total 120600.00"
+    );
+    expect(got.items.map((i) => i.total)).toEqual([120000, 500]);
+    expect(got).toMatchObject({ subtotal: 120500, total: 120600 });
+    expect(got.problems).toEqual([]);
+  });
+
+  test("leaves long numbers without cents alone", () => {
+    const got = read("Soup 5.00", "Ref 5551234", "4445556", "Total 5.00");
+    expect(got.items).toEqual([{ name: "Soup", qty: 1, total: 5 }]);
+    expect(got.total).toBe(5);
+  });
+
+  test("keeps the price of one out of the name", () => {
+    const got = read("6 LIME SODA @ 3.00 18.00", "Total 18.00");
+    expect(got.items).toEqual([{ name: "LIME SODA", qty: 6, total: 18 }]);
+  });
+
+  test.each(["@", "€"])("takes %s and a unit price when it multiplies", (at) => {
+    const got = read(
+      `6 LIME SODA ${at} 3.00`,
+      "3",
+      `ICED TEA ${at} 4.00`,
+      "18.00",
+      "12.00",
+      "Total 30.00"
+    );
+    expect(got.items).toEqual([
+      { name: "LIME SODA", qty: 6, total: 18 },
+      { name: "ICED TEA", qty: 3, total: 12 },
+    ]);
+    expect(got.problems).toEqual([]);
+  });
+
+  test.each(["7 € 3.00", "7 8 3.00"])("reads %s as seven of them", (line) => {
+    const got = read(line, "LIME SODA 21.00", "Total 21.00");
+    expect(got.items).toEqual([{ name: "LIME SODA", qty: 7, total: 21 }]);
+  });
+
+  test("reads an 8 for the @ under its count", () => {
+    const got = read("12", "8 3.00", "LIME SODA", "36.00", "Total 36.00");
+    expect(got.items).toEqual([{ name: "LIME SODA", qty: 12, total: 36 }]);
+  });
+
+  test("finds a unit price listed apart from its name", () => {
+    const got = read(
+      "5 GREEN",
+      "APPLE @",
+      "Toast",
+      "4.00",
+      "20.00",
+      "6.00",
+      "Total 26.00"
+    );
+    expect(got.items).toEqual([
+      { name: "GREEN APPLE", qty: 5, total: 20 },
+      { name: "Toast", qty: 1, total: 6 },
+    ]);
+  });
+
+  test("keeps prices in euros", () => {
+    const got = read("Coffee € 3.50", "2 Cake € 2.00", "Total 5.50");
+    expect(got.items.map((i) => i.total)).toEqual([3.5, 2]);
+  });
+});

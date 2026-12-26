@@ -119,6 +119,9 @@ const STORE_CODE =
 // "012345678901:" is a code with a speck after it, not a "Server:" label
 const CODE_SPECK = /(\d{8,14}(?:\s[a-z0])?)\s?[:;.,|'"`’!]+$/i;
 
+// "SODA @ 3.00" ahead of the line's total: the price of one isn't the name
+const UNIT_IN_NAME = /^(.*[a-z].*?)\s*[@€]\s?[$£]?\s?\d+[.,]\d{2}$/i;
+
 // The count at the front or in brackets, and the name without it
 export const readName = (line) => {
   // An item code ahead of the count, as in "A12 4 Gyoza"
@@ -153,6 +156,7 @@ export const readName = (line) => {
   return {
     name: name
       .replace(STORE_CODE, "$1")
+      .replace(UNIT_IN_NAME, "$1")
       .replace(/[\s.,:;~_-]+$/, "")
       .trim(),
     qty,
@@ -316,9 +320,64 @@ const feeLines = (tokens) => {
   });
 };
 
+// "7 € 3.00", "SODA @ 3.00": an "@", maybe misread, then the price of one
+const EACH = /^(?:(\d{1,2})(?:\s+|$))?(.*?)\s*([@€])\s?(\d+[.,]\d{2})$/;
+// "8 3.00" under a count: the "@" read as "8"
+const EIGHT = /^()()(8)\s(\d+[.,]\d{2})$/;
+
+const centsOn = (line = "") => (readAmount(line) || splitPriced(line))?.cents;
+
+// Unit prices rewritten so they aren't taken for line totals. The proof is that
+// count times price is an amount on the receipt.
+const readUnits = (lines) => {
+  const amounts = new Set(lines.map(centsOn));
+  const parse = (line, above) => {
+    const counted = /^\d{1,2}$/.test(above || "");
+    const match = line.match(EACH) || (counted && line.match(EIGHT));
+    if (!match) return null;
+    const [, own, name, mark, price] = match;
+    const qty = Number(own || (counted && above));
+    const each = Math.round(Number(price.replace(",", ".")) * 100);
+    const proven = qty > 1 && amounts.has(qty * each);
+    return { qty, name, mark, price, proven, above: !own };
+  };
+  const found = lines.map((line, i) => parse(line, lines[i - 1]));
+  // One "€" price that isn't a unit price means the receipt is in euros
+  const euros = found.some((f) => f && f.mark === "€" && !f.proven);
+  const out = [];
+  lines.forEach((line, i) => {
+    const f = found[i];
+    if (!f?.proven || (euros && f.mark === "€")) {
+      out.push(line);
+      return;
+    }
+    if (f.above) out.pop();
+    out.push(f.name ? `${f.qty} ${f.name}` : `${f.qty} @ ${f.price}`);
+  });
+  return joinDangling(out);
+};
+
+// "5 GREEN", "APPLE @", and further down "4.00" then "20.00"
+const joinDangling = (lines) => {
+  const out = [...lines];
+  for (let i = 1; i < out.length; i++) {
+    const head = out[i - 1].match(/^(\d{1,2})\s+[a-z]/i);
+    const tail = out[i].match(/^([a-z].*?)\s?@$/i);
+    if (!head || !tail || centsOn(out[i - 1]) !== undefined) continue;
+    const unit = out.findIndex((line, k) => {
+      const one = readAmount(line);
+      return one && readAmount(out[k + 1] || "")?.cents === head[1] * one.cents;
+    });
+    if (unit < 0 || unit === i + 1) continue;
+    out.splice(unit, 1);
+    out.splice(i - 1, 2, `${out[i - 1]} ${tail[1]}`);
+  }
+  return out;
+};
+
 export const tokenize = (lines) => {
   const tokens = [];
-  const clean = joinSizes(joinBroken(lines));
+  const clean = readUnits(joinSizes(joinBroken(lines)));
   for (let i = 0; i < clean.length; i++) {
     const split = clean[i].match(SPLIT_UNIT);
     const price = split && readAmount(clean[i + 1] || "");
