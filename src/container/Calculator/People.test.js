@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import Calculator from "./Calculator";
 import { handleSetSharedBy } from "../../handlers/handlers";
 import { loadPdfMake } from "../../utils/loadPdfMake";
@@ -27,10 +33,17 @@ const chips = () =>
 const button = (name) => screen.getByRole("button", { name });
 const field = () => screen.getByLabelText("Add a name");
 const type = (value) => fireEvent.change(field(), { target: { value } });
-const numberField = () => document.getElementById("split-divisor");
+// Found by its class: it is folded away until the card is opened
+const peopleRow = () => document.querySelector(".people-count");
+const count = () => peopleRow().querySelector("output").textContent;
+const lines = () =>
+  [...document.querySelectorAll(".totals .money-line")].map(
+    (line) => line.textContent
+  );
 const owed = () =>
   [...document.querySelectorAll(".owes-total")].map((e) => e.textContent);
-const gridReady = () => screen.findAllByRole("checkbox", { name: /row/i });
+const gridReady = () =>
+  waitFor(() => expect(document.querySelector(".ag-row")).toBeTruthy());
 const settle = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
@@ -65,14 +78,14 @@ test("moves an old bill over once, keeping its split", async () => {
   await settle();
   expect(chips()).toEqual(moved);
   expect(saved("people")).toBe(people);
-  expect(screen.getByText("Subtotal: $20.00")).toBeTruthy();
+  expect(lines()).toContain("Subtotal$20.00");
 });
 
 test("never converts the old text once people have been saved", () => {
   save({ people: "[]", contributors: "Alex, Bo", splitDivisor: "3" });
   render(<Calculator />);
   expect(chips()).toEqual([]);
-  expect(numberField().value).toBe("3");
+  expect(count()).toBe("3");
 });
 
 test("keeps the numeric split when an old bill has no names", () => {
@@ -80,7 +93,7 @@ test("keeps the numeric split when an old bill has no names", () => {
   render(<Calculator />);
   expect(chips()).toEqual([]);
   expect(saved("people")).toBe("[]");
-  expect(screen.getByText("Split 3-ways: $0.00")).toBeTruthy();
+  expect(lines()).toContain("Split 3-ways$0.00");
 });
 
 test("adds names with the button or return, and stays ready for more", () => {
@@ -88,7 +101,7 @@ test("adds names with the button or return, and stays ready for more", () => {
   expect(field().getAttribute("autocapitalize")).toBe("words");
   expect(field().getAttribute("autocomplete")).toBe("off");
   expect(field().getAttribute("enterkeyhint")).toBe("done");
-  expect(numberField()).toBeTruthy();
+  expect(peopleRow()).toBeTruthy();
 
   type("Alex");
   // Pressing Add must not take focus from the field
@@ -97,13 +110,13 @@ test("adds names with the button or return, and stays ready for more", () => {
   expect(chips()).toEqual(["Alex"]);
   expect(field().value).toBe("");
   expect(document.activeElement).toBe(field());
-  expect(numberField()).toBeTruthy();
+  expect(peopleRow()).toBeTruthy();
 
   type("Bo,  alex , Cy");
   fireEvent.submit(field().closest("form")); // what the return key does
   expect(chips()).toEqual(["Alex", "Bo", "Cy"]);
   expect(document.activeElement).toBe(field());
-  expect(numberField()).toBeNull();
+  expect(peopleRow()).toBeNull();
   expect(owed()).toEqual(Array(3).fill("$0.00"));
   expect(savedNames()).toEqual(["Alex", "Bo", "Cy"]);
   expect(saved("contributors")).toBe("Alex, Bo, Cy");
@@ -145,7 +158,7 @@ test("asks before removing someone on an item, and takes them off", async () => 
   expect(savedRows()).toEqual(expected);
 
   // Another sync from the grid must not bring the old rows back
-  fireEvent.click(button("Add row"));
+  fireEvent.click(button("+ Add item"));
   await settle();
   expect(savedRows().slice(0, 2)).toEqual(expected);
 
@@ -187,7 +200,7 @@ test("Clear All resets people and split mode but keeps item costs", async () => 
   await gridReady();
   expect(saved("splitMode")).toBe("item");
 
-  fireEvent.click(button("Clear All"));
+  fireEvent.click(button("Clear all"));
   await settle();
   expect(chips()).toEqual([]);
   expect(saved("people")).toBe("[]");
@@ -206,7 +219,7 @@ test("Clear All on an untouched bill still keeps item costs", () => {
   save({ showItemCosts: "true" });
   jest.spyOn(window, "confirm").mockReturnValue(true);
   render(<Calculator />);
-  fireEvent.click(button("Clear All"));
+  fireEvent.click(button("Clear all"));
   expect(saved("showItemCosts")).toBe("true");
 });
 
@@ -224,12 +237,14 @@ test.each([
 
 test("updates the totals when an option changes with no rows", () => {
   render(<Calculator />);
-  fireEvent.click(button("Options"));
+  fireEvent.click(button("Tax, tip and discount"));
+  fireEvent.click(button("Other"));
+  fireEvent.click(button("Tip in dollars"));
   const tip = document.getElementById("tip");
   fireEvent.change(tip, { target: { value: "5" } });
-  expect(screen.getByText("Total: $5.00")).toBeTruthy();
+  expect(lines()).toContain("Total$5.00");
   fireEvent.change(tip, { target: { value: "" } });
-  expect(screen.getByText("Total: $0.00")).toBeTruthy();
+  expect(lines()).toContain("Total$0.00");
 });
 
 test("puts the names and matching totals on the PDF", async () => {

@@ -1,12 +1,11 @@
 import { DecimalCellEditor } from "./DecimalCellEditor";
 import { parseCellNumber } from "../utils/calculatorUtils";
 
-export const defaultColDef = { resizable: true };
+// Nothing to drag, so the header stays simple and the columns stay put
+export const defaultColDef = { resizable: false, suppressMovable: true };
 
 // Lets the grid keep its rows, and any open editor, when rowData is replaced
 export const getRowId = (params) => params.data.id;
-
-export const gridStyle = { height: "100%", width: "100%" };
 
 // Toggle the row from anywhere in the checkbox cell, so it's easy to tap
 const toggleRow = ({ node, event }) => {
@@ -14,8 +13,8 @@ const toggleRow = ({ node, event }) => {
   node.setSelected(!node.isSelected());
 };
 
+// Widths include the 8px gap drawn inside every column but the last
 const numberColDef = {
-  flex: 1,
   editable: true,
   cellEditor: DecimalCellEditor,
   valueParser: (params) => parseCellNumber(params.newValue),
@@ -26,21 +25,21 @@ export const columnDefs = [
     colId: "select",
     headerName: "",
     checkboxSelection: true,
-    width: 44,
-    resizable: false,
+    width: 36,
+    hide: true, // shown by Select
     sortable: false,
     cellClass: "select-cell",
     onCellClicked: toggleRow,
   },
-  { ...numberColDef, field: "qty", minWidth: 52 },
+  { ...numberColDef, field: "qty", headerName: "Qty", width: 52 },
   {
     field: "name",
-    flex: 3,
+    headerName: "Item",
+    flex: 1,
     editable: true,
     wrapText: true,
     autoHeight: true,
-    resizable: true,
     cellClass: "name-cell",
   },
-  { ...numberColDef, field: "price", minWidth: 92 },
+  { ...numberColDef, field: "price", width: 92 },
 ];

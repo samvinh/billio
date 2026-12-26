@@ -1,35 +1,24 @@
 import React, { useState } from "react";
-import ButtonBase from "@mui/material/ButtonBase";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import Typography from "@mui/material/Typography";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import { formatMoney } from "../../utils/money";
 import { sumDollars } from "../../utils/splitView";
 
-const Line = ({ label, amount, ...props }) => (
+const Line = ({ label, amount }) => (
   <div className="money-line">
-    <Typography component="span" {...props}>
-      {label}
-    </Typography>
-    <Typography component="span" {...props}>
-      {formatMoney(amount)}
-    </Typography>
+    <span>{label}</span>
+    <span>{formatMoney(amount)}</span>
   </div>
 );
 
 // A person's items and their share of each
 const Items = ({ items }) =>
   items.length === 0 ? (
-    <Typography variant="body2" color="text.secondary">
-      No items
-    </Typography>
+    <p className="note">No items</p>
   ) : (
     items.map((item) => (
       <Line
         key={item.rowId}
-        variant="body2"
         label={
           <>
             {item.name}
@@ -46,23 +35,22 @@ const Items = ({ items }) =>
 // What each person pays. By item, a row opens to show how it adds up.
 const WhoOwesWhat = ({
   shares,
-  total,
   byItem,
   showItemCosts,
   onShowItemCostsChange,
 }) => {
   const [openId, setOpenId] = useState(null);
+  // Everyone's breakdown has the same lines
+  const discounted = shares.some((share) => share.discount !== 0);
 
   return (
-    <section
-      className="split-section owes-section"
-      aria-labelledby="owes-label"
-    >
-      <Typography id="owes-label" component="h2" color="text.secondary">
+    <section className="card owes-section" aria-labelledby="owes-label">
+      <h2 id="owes-label" className="card-title">
         Who owes what
-      </Typography>
+      </h2>
       {byItem && (
         <FormControlLabel
+          className="owes-switch"
           control={
             <Switch
               checked={showItemCosts}
@@ -70,34 +58,31 @@ const WhoOwesWhat = ({
             />
           }
           label="Show item costs"
-          sx={{ minHeight: 44 }}
+          labelPlacement="start"
         />
       )}
-      <ul className="split-list">
+      <ul className="split-list owes-list">
         {shares.map((share) => {
           const open = byItem && openId === share.id;
           const summary = (
             <>
-              <Typography component="span" className="owes-name">
-                {share.name}
-              </Typography>
-              <Typography component="span" className="owes-total">
-                {formatMoney(share.total)}
-              </Typography>
+              <span className="owes-name">{share.name}</span>
+              <span className="owes-total">{formatMoney(share.total)}</span>
             </>
           );
 
           return (
             <li key={share.id} className="owes-person">
               {byItem ? (
-                <ButtonBase
+                <button
+                  type="button"
                   className="owes-row"
                   aria-expanded={open}
                   onClick={() => setOpenId(open ? null : share.id)}
                 >
                   {summary}
-                  {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                </ButtonBase>
+                  <span className="chevron" aria-hidden="true" />
+                </button>
               ) : (
                 <div className="owes-row">{summary}</div>
               )}
@@ -108,7 +93,9 @@ const WhoOwesWhat = ({
                   {open && (
                     <>
                       <Line label="Items" amount={share.subtotal} />
-                      <Line label="Discount" amount={-share.discount} />
+                      {discounted && (
+                        <Line label="Discount" amount={-share.discount} />
+                      )}
                       <Line label="Tax" amount={share.tax} />
                       <Line label="Tip" amount={share.tip} />
                     </>
@@ -119,11 +106,12 @@ const WhoOwesWhat = ({
           );
         })}
       </ul>
-      <Line label="Bill total" amount={total} fontWeight={500} />
-      <Typography variant="body2" color="text.secondary" align="right">
-        Shares add up to{" "}
-        {formatMoney(sumDollars(shares.map((share) => share.total)))}
-      </Typography>
+      <div className="money-line shares-sum">
+        <span>Shares add up to </span>
+        <span>
+          {formatMoney(sumDollars(shares.map((share) => share.total)))}
+        </span>
+      </div>
     </section>
   );
 };

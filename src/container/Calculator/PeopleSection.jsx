@@ -1,9 +1,6 @@
 import React, { useRef, useState } from "react";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import ClearIcon from "@mui/icons-material/Clear";
 
 // Who is on the bill: a chip each, and a field to add more
@@ -20,70 +17,45 @@ const PeopleSection = ({ people, onAdd, onRemove }) => {
   };
 
   return (
-    <section className="people-section" aria-labelledby="people-label">
-      <Typography id="people-label" component="h2" color="text.secondary">
+    <section className="people-section card" aria-labelledby="people-label">
+      <h2 id="people-label" className="card-title">
         People
-      </Typography>
+      </h2>
       {people.length > 0 && (
         <ul className="people-chips">
           {people.map((person) => (
             <li key={person.id}>
-              <Chip
-                sx={{
-                  height: 44,
-                  maxWidth: "100%",
-                  borderRadius: "22px",
-                  fontSize: "1rem",
-                  "& .MuiChip-label": {
-                    display: "flex",
-                    alignItems: "center",
-                    minWidth: 0,
-                    pr: 0,
-                  },
-                }}
-                label={
-                  <>
-                    <span className="person-name">{person.name}</span>
-                    <IconButton
-                      sx={{ width: 44, height: 44, flexShrink: 0 }}
-                      aria-label={`Remove ${person.name}`}
-                      onClick={() => onRemove(person)}
-                    >
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </>
-                }
-              />
+              <span className="person-name">{person.name}</span>
+              <IconButton
+                color="inherit"
+                sx={{ width: 44, height: 44, flexShrink: 0 }}
+                aria-label={`Remove ${person.name}`}
+                onClick={() => onRemove(person)}
+              >
+                <ClearIcon fontSize="small" />
+              </IconButton>
             </li>
           ))}
         </ul>
       )}
       <form className="people-form" onSubmit={handleSubmit}>
-        <TextField
+        <input
           id="person-name"
+          className="text-box"
           value={draft}
-          label="Add a name"
+          placeholder="Add a name"
+          aria-label="Add a name"
           onChange={(e) => setDraft(e.target.value)}
-          inputRef={inputRef}
-          inputProps={{
-            autoCapitalize: "words",
-            autoComplete: "off",
-            enterKeyHint: "done",
-          }}
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            // 16px or more, so iOS doesn't zoom in
-            "& .MuiInputLabel-root, & .MuiInputBase-input": {
-              fontSize: "1rem",
-            },
-          }}
+          ref={inputRef}
+          autoCapitalize="words"
+          autoComplete="off"
+          enterKeyHint="done"
         />
         <Button
           type="submit"
+          className="primary-button"
           variant="contained"
           color="primary"
-          sx={{ minWidth: 64, minHeight: 44, flexShrink: 0 }}
           // Keeps the field focused, so the phone keyboard stays open
           onMouseDown={(e) => e.preventDefault()}
         >

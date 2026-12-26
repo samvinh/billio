@@ -21,16 +21,39 @@ const load = async (values = {}, wrapper) => {
   );
   const view = render(<Calculator />, { wrapper });
   await settle();
-  fireEvent.click(screen.getByRole("button", { name: "Options" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Tax, tip and discount" })
+  );
   return view;
 };
 const change = (label, value) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+// Taps whichever of % and $ isn't on
 const toggle = () =>
-  fireEvent.click(screen.getByRole("checkbox", { name: /^Tax [%$]$/ }));
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: screen.queryByLabelText("Tax percent")
+        ? "Tax in dollars"
+        : "Tax as a percentage",
+    })
+  );
 const leave = () => fireEvent.blur(screen.getByLabelText("Tax percent"));
 const useAverage = () => screen.queryByRole("button", { name: "Use average" });
-const shows = (text) => expect(screen.getByText(text)).toBeTruthy();
+// "Label: $1.00" is a line of the totals; anything else is text on screen.
+// A tax that isn't an estimate has its percent after the label.
+const shows = (text) => {
+  const [label, amount] = text.split(": $");
+  if (amount === undefined) {
+    return expect(screen.getByText(text)).toBeTruthy();
+  }
+  const lines = [...document.querySelectorAll(".totals .money-line")].map(
+    (line) => line.textContent
+  );
+  const pattern = new RegExp(
+    `^${label}(, [\\d.]+%)?\\$${amount.replace(".", "\\.")}$`
+  );
+  expect(lines).toContainEqual(expect.stringMatching(pattern));
+};
 const percent = () => screen.getByLabelText("Tax percent").value;
 
 test("fills, saves and restores rates, and survives a reload", async () => {
@@ -110,13 +133,13 @@ test.each([
       savedTaxRates: JSON.stringify(rates),
     });
     toggle();
-    fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     await settle();
     expect(percent()).toBe(expected);
     shows(line);
 
     // Clearing an already clear bill must not lose anything either
-    fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     await settle();
     view.unmount();
     await load({ rowData: "[]" });
@@ -130,7 +153,7 @@ test.each([
 test("Clear All with no state goes to 0", async () => {
   jest.spyOn(window, "confirm").mockReturnValue(true);
   await load({ taxType: "absolute", taxAmount: "5" });
-  fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
   expect(percent()).toBe("0");
 });
 
@@ -151,7 +174,7 @@ test("keeps the rest of the bill when tax values are broken", async () => {
     savedTaxRates: "{oops",
   });
   shows("Subtotal: $90.00");
-  expect(screen.getByLabelText("Bill Name").value).toBe("Lunch");
+  expect(screen.getByLabelText("Bill name").value).toBe("Lunch");
 });
 
 test("StrictMode doesn't lose the saved bill or rates", async () => {
@@ -258,7 +281,7 @@ test("Clear All remembers the rate and fills it", async () => {
   jest.spyOn(window, "confirm").mockReturnValue(true);
   await chooseCalifornia();
   typeIn("9.5");
-  fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
   await settle();
   expect(rates()).toEqual({ CA: 9.5 });
   expect(percent()).toBe("9.5");

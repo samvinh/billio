@@ -65,7 +65,7 @@ const lines = (element) =>
 test("splits by item, and follows the buttons", async () => {
   await load();
   expect(personRows()).toEqual(["Alex$14.85", "Bo$28.91", "Cy$14.84"]);
-  expect(lines(owes())).toEqual(["Bill total$58.60"]);
+  expect(lines(owes())).toEqual(["Shares add up to $58.60"]);
   expect(owes().textContent).toContain("Shares add up to $58.60");
   expect(screen.queryByText(/ways/)).toBeNull();
 
@@ -77,7 +77,7 @@ test("splits by item, and follows the buttons", async () => {
 
 test("follows the Everyone rules", async () => {
   await load();
-  expect(pressed("Pizza")).toEqual(["Everyone"]);
+  expect(pressed("Pizza")).toEqual(["All"]);
   expect(pressed("Salad")).toEqual(["Bo"]);
 
   await tap("Pizza: Cy");
@@ -86,7 +86,7 @@ test("follows the Everyone rules", async () => {
   expect(pressed("Pizza")).toEqual(["Alex", "Cy"]);
   expect(sharedBy("1")).toEqual(["a", "c"]);
   await tap("Pizza: Bo"); // everybody
-  expect(pressed("Pizza")).toEqual(["Everyone"]);
+  expect(pressed("Pizza")).toEqual(["All"]);
   expect(sharedBy("1")).toEqual([]);
   await tap("Salad: Bo"); // nobody left
   expect(sharedBy("2")).toEqual([]);
@@ -102,13 +102,15 @@ test("follows the Everyone rules", async () => {
 
 test("changing who had an item keeps ticks and open rows", async () => {
   await load();
+  await tap("Select");
   const boxes = await screen.findAllByRole("checkbox", { name: /row/i });
   fireEvent.click(boxes[1]);
-  fireEvent.click(button("Options"));
+  fireEvent.click(button("Tax, tip and discount"));
   fireEvent.click(personButton("Bo"));
   await tap("Pizza: Alex");
 
-  expect(button("Options").getAttribute("aria-expanded")).toBe("true");
+  const fold = button("Tax, tip and discount");
+  expect(fold.getAttribute("aria-expanded")).toBe("true");
   expect(lines(personItems()[1])).toContain("Items$18.00");
   const after = screen.getAllByRole("checkbox", { name: /row/i });
   expect(after[1].checked).toBe(true);
@@ -130,6 +132,33 @@ test("opens one person at a time, showing four amounts", async () => {
   expect(lines(personItems()[0])).toEqual([]);
   fireEvent.click(personButton("Bo"));
   expect(lines(personItems()[1])).toEqual([]);
+});
+
+test("leaves the discount line out when the bill has none", async () => {
+  await load({ discountPercentage: "0" });
+  fireEvent.click(personButton("Alex"));
+  expect(lines(personItems()[0]).map((l) => l.split("$")[0])).toEqual([
+    "Items",
+    "Tax",
+    "Tip",
+  ]);
+});
+
+test("gives everyone a discount line when anyone has one", async () => {
+  // A cent off 3 cents goes to one person only
+  await load({
+    rowData: JSON.stringify([{ id: "1", qty: 1, name: "Gum", price: 0.03 }]),
+    discountPercentage: "33",
+  });
+  const discounts = ["Alex", "Bo", "Cy"].map((name, i) => {
+    fireEvent.click(personButton(name));
+    return lines(personItems()[i]).find((l) => l.startsWith("Discount"));
+  });
+  expect(discounts).toEqual([
+    "Discount-$0.01",
+    "Discount$0.00",
+    "Discount$0.00",
+  ]);
 });
 
 test("shows item costs when switched on, and remembers it", async () => {
@@ -167,7 +196,7 @@ test("leaves blank rows out until they have something in them", async () => {
   await load({ rowData: "[]", showItemCosts: "true" });
   const empty = "Add items above to choose who had them.";
   expect(screen.getByText(empty)).toBeTruthy();
-  await tap("Add row");
+  await tap("+ Add item");
   expect(screen.getByText(empty)).toBeTruthy();
   expect(personItems()[0].textContent).toContain("No items");
 });
@@ -191,7 +220,7 @@ test("splits evenly, extra cents first, without opening rows", async () => {
 test("Clear All keeps item costs on screen and resets the mode", async () => {
   jest.spyOn(window, "confirm").mockReturnValue(true);
   await load({ showItemCosts: "true" });
-  await tap("Clear All");
+  await tap("Clear all");
   expect(saved("showItemCosts")).toBe("true");
   expect(saved("splitMode")).toBe("even");
   expect(owes()).toBeNull();
@@ -212,7 +241,8 @@ test("copes with fewer than two people, and with one coming back", async () => {
   ["Split the bill", "Who had what?", "Who owes what"].forEach((name) =>
     expect(section(name)).toBeNull()
   );
-  expect(screen.getByText("Total: $58.60")).toBeTruthy();
+  const total = document.querySelector(".grand-total");
+  expect(total.textContent).toBe("Total$58.60");
   await tap("Remove Alex");
   expect(owes()).toBeNull();
 

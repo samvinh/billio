@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import Calculator from "./Calculator";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 
@@ -8,6 +14,12 @@ const rows = [
   { id: "a", qty: 1, name: "Pizza", price: 10 },
   { id: "b", qty: 2, name: "Tea", price: 3 },
 ];
+
+// A line of the totals, label and amount together
+const total = (label) =>
+  [...document.querySelectorAll(".totals .money-line")]
+    .map((line) => line.textContent)
+    .find((text) => text.startsWith(`${label}$`));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -27,15 +39,15 @@ test.each(["not json", "null", "{}", "[null, 5]"])(
   (rowData) => {
     save({ rowData, tipType: "bogus" });
     render(<Calculator />);
-    expect(screen.getByText("Subtotal: $0.00")).toBeTruthy();
-    expect(screen.getByText("Tip: $0.00")).toBeTruthy();
+    expect(total("Subtotal")).toBe("Subtotal$0.00");
+    expect(total("Tip")).toBe("Tip$0.00");
   }
 );
 
 test("loads a saved bill without wiping it", async () => {
   save({ rowData: JSON.stringify(rows), tip: "25", tipType: "percentage" });
   render(<Calculator />);
-  expect(await screen.findByText("Total: $20.00")).toBeTruthy();
+  await waitFor(() => expect(total("Total")).toBe("Total$20.00"));
   expect(JSON.parse(window.localStorage.getItem("rowData"))).toEqual(rows);
 });
 
@@ -46,17 +58,26 @@ test("keeps working when storage is blocked", () => {
     })
   );
   render(<Calculator />);
-  expect(screen.getByText("Total: $0.00")).toBeTruthy();
+  expect(total("Total")).toBe("Total$0.00");
 });
 
 test("deletes ticked rows only after confirming", async () => {
   save({ rowData: JSON.stringify(rows) });
   const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
   render(<Calculator />);
-  await screen.findByText("Total: $16.00");
-  const remove = screen.getByRole("button", { name: "Delete selected rows" });
+  await waitFor(() => expect(total("Total")).toBe("Total$16.00"));
+  const tap = (name) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  // The grid reports a tick a moment later, so wait for the button to say so
+  const remove = async (count) =>
+    fireEvent.click(
+      await screen.findByRole("button", { name: `Delete ${count}` })
+    );
 
-  fireEvent.click(remove);
+  // With nothing ticked there's no Delete button, only Done
+  tap("Select");
+  expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
   expect(confirm).not.toHaveBeenCalled();
 
   const tick = async (index) => {
@@ -65,15 +86,15 @@ test("deletes ticked rows only after confirming", async () => {
   };
 
   await tick(0);
-  fireEvent.click(remove);
+  await remove(1);
   expect(confirm).toHaveBeenLastCalledWith("Delete 1 selected row?");
-  expect(screen.getByText("Total: $16.00")).toBeTruthy();
+  expect(total("Total")).toBe("Total$16.00");
 
   await tick(1);
   confirm.mockReturnValue(true);
-  fireEvent.click(remove);
+  await remove(2);
   expect(confirm).toHaveBeenLastCalledWith("Delete 2 selected rows?");
-  expect(await screen.findByText("Total: $0.00")).toBeTruthy();
+  await waitFor(() => expect(total("Total")).toBe("Total$0.00"));
   expect(window.localStorage.getItem("rowData")).toBe("[]");
 });
 
@@ -90,7 +111,7 @@ test("exports once, from the bill as it was when tapped", async () => {
 
   fireEvent.click(button);
   fireEvent.click(button);
-  fireEvent.change(screen.getByLabelText("Bill Name"), {
+  fireEvent.change(screen.getByLabelText("Bill name"), {
     target: { value: "Dinner" },
   });
   await act(async () => finishLoading({ createPdf }));

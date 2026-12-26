@@ -8,9 +8,22 @@
   margin: 0;
 }
 
+/* Always light, even when the phone is in dark mode */
+:root {
+  color-scheme: light;
+}
+
+/* Keeps a focused field clear of the bottom bar */
+html {
+  scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
 body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  background: var(--page);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 img,
@@ -40,46 +53,17 @@ h6 {
   overflow-wrap: break-word;
 }
 
+/* Full height, so the bottom bar sits at the bottom of a short bill */
 .app {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-.header-container,
-.calculator-container {
+/* The centred column that the header, cards and bottom bar line up on */
+.column {
   width: 100%;
-  max-width: 800px;
-  padding: 0 20px;
-  box-sizing: border-box;
-}
-
-.header-container {
-  margin-top: 20px;
-}
-
-@media (min-width: 768px) {
-  .header-container,
-  .calculator-container {
-    margin: 20px 80px 0px 80px;
-    padding: 0px 40px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .header-container,
-  .calculator-container {
-    margin: 20px 120px 0px 120px;
-    padding: 0px 40px;
-    max-width: 1000px;
-  }
-}
-
-@media (min-width: 1440px) {
-  .header-container,
-  .calculator-container {
-    margin: 20px 160px 0px 160px;
-    padding: 0 40px;
-    max-width: 1200px;
-  }
+  max-width: 640px;
+  margin: 0 auto;
 }

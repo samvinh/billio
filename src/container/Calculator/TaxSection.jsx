@@ -1,16 +1,13 @@
 import React from "react";
-import Button from "@mui/material/Button";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import InputAdornment from "@mui/material/InputAdornment";
-import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import { STATE_TAX_RATES } from "../../config/stateTaxRates";
-import { canUseAverage, taxError, taxNote } from "../../utils/tax";
+import { formatMoney } from "../../utils/money";
+import { canUseAverage, stateName, taxError, taxNote } from "../../utils/tax";
+import UnitButtons from "./UnitButtons";
 
 // Tax as a percentage or in dollars, and the state to estimate it from
 const TaxSection = ({
   bill,
+  amount,
   onTypeChange,
   onStateChange,
   onPercentageChange,
@@ -20,94 +17,81 @@ const TaxSection = ({
 }) => {
   const isPercentage = bill.taxType !== "absolute";
   const error = taxError(bill);
-  const adornment = (position, text) => ({
-    [`${position}Adornment`]: (
-      <InputAdornment position={position}>{text}</InputAdornment>
-    ),
-  });
+  // Room for the chosen name, at about 8.4px a letter. The tax box moves below
+  // when both don't fit.
+  const name = stateName(bill.taxState) || "State";
+  const nameWidth = Math.round(name.length * 8.4) + 42;
 
   return (
-    <div>
-      <FormControlLabel
-        control={
-          <Switch
-            checked={isPercentage}
+    <div className="option">
+      <div className="money-line">
+        <h3>Tax</h3>
+        <span>{formatMoney(amount)}</span>
+      </div>
+      <div className="tax-boxes">
+        {isPercentage && (
+          <div className="field-box state-box" style={{ flexBasis: nameWidth }}>
+            <select
+              id="tax-state"
+              aria-label="State"
+              value={bill.taxState}
+              onChange={(e) => onStateChange(e.target.value)}
+            >
+              <option value="">State</option>
+              {Object.entries(STATE_TAX_RATES).map(([code, { name }]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="field-box amount-box">
+          <input
+            id={isPercentage ? "tax-percentage" : "tax-amount"}
+            key={bill.taxType}
+            value={isPercentage ? bill.taxPercentage : bill.taxAmount}
+            type="number"
+            aria-label={isPercentage ? "Tax percent" : "Tax amount"}
+            aria-invalid={Boolean(error)}
+            min="0"
+            max={isPercentage ? 100 : undefined}
+            step={isPercentage ? "1" : "0.01"}
+            inputMode="decimal"
             onChange={(e) =>
-              onTypeChange(e.target.checked ? "percentage" : "absolute")
+              (isPercentage ? onPercentageChange : onAmountChange)(
+                e.target.value
+              )
             }
-            name="taxToggle"
-            color="primary"
+            onBlur={isPercentage ? onRateDone : undefined}
+            onKeyDown={(e) => {
+              if (isPercentage && e.key === "Enter") onRateDone();
+            }}
           />
-        }
-        label={isPercentage ? "Tax %" : "Tax $"}
-        labelPlacement="start"
-        sx={{ ml: "0px" }}
-      />
-      {isPercentage && (
-        <TextField
-          id="tax-state"
-          select
-          fullWidth
-          value={bill.taxState}
-          variant="standard"
-          label="State"
-          SelectProps={{ native: true }}
-          InputLabelProps={{ shrink: true }}
-          // 16px or more, so iOS doesn't zoom in
-          sx={{ "& .MuiInputBase-input": { fontSize: "1rem" } }}
-          onChange={(e) => onStateChange(e.target.value)}
-        >
-          <option value="" aria-label="No state" />
-          {Object.entries(STATE_TAX_RATES).map(([code, { name }]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </TextField>
-      )}
-      <TextField
-        id={isPercentage ? "tax-percentage" : "tax-amount"}
-        key={bill.taxType}
-        value={isPercentage ? bill.taxPercentage : bill.taxAmount}
-        type="number"
-        fullWidth
-        variant="standard"
-        label={isPercentage ? "Tax percent" : "Tax amount"}
-        error={Boolean(error)}
-        InputProps={
-          isPercentage ? adornment("end", "%") : adornment("start", "$")
-        }
-        inputProps={{
-          min: 0,
-          max: isPercentage ? 100 : undefined,
-          step: isPercentage ? "1" : "0.01",
-          inputMode: "decimal",
-        }}
-        onChange={(e) =>
-          (isPercentage ? onPercentageChange : onAmountChange)(e.target.value)
-        }
-        onBlur={isPercentage ? onRateDone : undefined}
-        onKeyDown={(e) => {
-          if (isPercentage && e.key === "Enter") onRateDone();
-        }}
-      />
-      <Typography variant="body2" color="error" aria-live="polite">
+          <UnitButtons
+            type={bill.taxType}
+            label="Tax"
+            onChange={onTypeChange}
+          />
+        </div>
+      </div>
+      <div className="note-line">
+        <p className="note">{taxNote(bill)}</p>
+        {canUseAverage(bill) && (
+          <button
+            type="button"
+            className="link-button"
+            // Keeps the field focused, so the button can't move under the tap
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onUseAverage}
+          >
+            Use average
+          </button>
+        )}
+      </div>
+      <p className="field-error" aria-live="polite">
         {error}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {taxNote(bill)}
-      </Typography>
-      {canUseAverage(bill) && (
-        <Button
-          color="neutral"
-          sx={{ minHeight: 44 }}
-          // Keeps the field focused, so the button can't move under the tap
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onUseAverage}
-        >
-          Use average
-        </Button>
-      )}
+      </p>
     </div>
   );
 };

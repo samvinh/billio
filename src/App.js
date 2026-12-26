@@ -1,11 +1,12 @@
+import GlobalStyles from "@mui/material/GlobalStyles";
 import "./App.css";
 import { Calculator } from "./container";
-import { Header } from "./container";
+import { cssVariables } from "./themes/themes";
 
 function App() {
   return (
     <div className="app">
-      <Header />
+      <GlobalStyles styles={{ ":root": cssVariables }} />
       <Calculator />
     </div>
   );

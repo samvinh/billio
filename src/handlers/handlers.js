@@ -4,13 +4,15 @@ import { clearStorage, readItem, writeItem } from "../utils/storage";
 
 // Handle adding an item to the grid
 export const handleAddItem = (gridRef, syncRows) => () => {
-  gridRef.current.api.applyTransaction({
+  const added = gridRef.current.api.applyTransaction({
     add: [{ id: createRowId(), qty: 1, price: 0 }],
     addIndex: undefined,
   });
 
   // Save the new row right away
   syncRows();
+
+  return added?.add?.[0]; // the grid's node for the new row
 };
 
 // Handle clearing all data

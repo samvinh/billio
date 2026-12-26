@@ -1,21 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { AgGridReact } from "ag-grid-react";
-import Typography from "@mui/material/Typography";
-import Collapse from "@mui/material/Collapse";
 import Button from "@mui/material/Button";
-import AddIcon from "@mui/icons-material/Add";
-import IconButton from "@mui/material/IconButton";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
-import LightbulbIcon from "@mui/icons-material/Lightbulb";
-import ClearIcon from "@mui/icons-material/Clear";
-import DeleteIcon from "@mui/icons-material/Delete";
-import TuneIcon from "@mui/icons-material/Tune";
-import TextField from "@mui/material/TextField";
-import InputAdornment from "@mui/material/InputAdornment";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Switch from "@mui/material/Switch";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import { isMobile } from "react-device-detect";
 
 import "ag-grid-community/styles/ag-grid.css"; // Core grid CSS, always needed
@@ -27,7 +13,6 @@ import theme from "../../themes/themes";
 import {
   defaultColDef,
   getRowId,
-  gridStyle,
   columnDefs,
 } from "../../config/gridConfig";
 import {
@@ -43,9 +28,7 @@ import {
   getRowData,
   calculateBill,
   calculateSplitShares,
-  describeShare,
   emptyBill,
-  parseNumberInput,
   toNumber,
   parseSavedRows,
 } from "../../utils/calculatorUtils";
@@ -59,22 +42,15 @@ import {
   removePerson,
 } from "../../utils/people";
 import { summarizeSplit } from "../../utils/splitView";
+import { keepCellOpen } from "../../utils/keepCellOpen";
+import Header from "../Header/Header";
+import BottomBar from "./BottomBar";
 import PeopleSection from "./PeopleSection";
 import SplitModeSection from "./SplitModeSection";
 import WhoHadWhat from "./WhoHadWhat";
 import WhoOwesWhat from "./WhoOwesWhat";
-import TaxSection from "./TaxSection";
-import {
-  changeTaxType,
-  chooseState,
-  clearedTax,
-  isTaxEstimated,
-  parseSavedTax,
-  rememberRate,
-  restoreAverage,
-  typeTaxAmount,
-  typeTaxPercentage,
-} from "../../utils/tax";
+import BillCard from "./BillCard";
+import { clearedTax, isTaxEstimated, parseSavedTax } from "../../utils/tax";
 import { buildBillPdf } from "../../utils/billPdf";
 import { loadPdfMake } from "../../utils/loadPdfMake";
 import { readItem, writeItem } from "../../utils/storage";
@@ -87,11 +63,14 @@ const Calculator = () => {
     exportingRef.current = true;
 
     // Build before waiting, so the PDF shows the bill as it was when tapped.
-    // Totalled again here so they match the rows even before a sync.
+    // Saves an open cell first, and reads and totals the rows from the grid.
+    gridRef.current.api.stopEditing();
+    const rowData = getRowData(gridRef.current.api);
     const { pdfFilename, docDefinition } = buildBillPdf(
       {
         ...state,
-        ...calculateBill(state.rowData, state),
+        rowData,
+        ...calculateBill(rowData, state),
         taxEstimated: isTaxEstimated(state),
         tipPercentage: toNumber(state.tip),
         contributors: joinNames(state.people),
@@ -122,12 +101,6 @@ const Calculator = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  const [showHelpText, setShowHelpText] = useState(false);
-
-  const toggleHelpText = () => {
-    setShowHelpText((prev) => !prev);
-  };
-
   const [state, setState] = useState({
     ...emptyBill,
     // Preferences, so not part of emptyBill
@@ -141,6 +114,10 @@ const Calculator = () => {
   });
 
   const gridRef = useRef();
+
+  // Select shows the checkbox column, for deleting rows
+  const [selecting, setSelecting] = useState(false);
+  const [selectedCount, setSelectedCount] = useState(0);
 
   // Copy the rows from the grid into state and save them
   const syncRows = useCallback(() => {
@@ -260,28 +237,6 @@ const Calculator = () => {
   const handleToggleOptions = () =>
     setState((prevState) => ({ ...prevState, options: !prevState.options }));
 
-  // Apply one of the tax functions to the latest state
-  const updateTax = (change, value) =>
-    setState((prevState) => change(prevState, value));
-
-  const handleDiscountPercentageChange = (e) =>
-    setState((prevState) => ({
-      ...prevState,
-      discountPercentage: parseNumberInput(e.target.value),
-    }));
-
-  const handleTipChange = (e) =>
-    setState((prevState) => ({
-      ...prevState,
-      tip: parseNumberInput(e.target.value),
-    }));
-
-  const handleSplitDivisorChange = (e) =>
-    setState((prevState) => ({
-      ...prevState,
-      splitDivisor: parseNumberInput(parseInt(e.target.value, 10)),
-    }));
-
   const addItem = handleAddItem(gridRef, syncRows);
   const clearData = handleClearData(gridRef, (newState) => {
     setState((prevState) => ({
@@ -296,6 +251,62 @@ const Calculator = () => {
   const onRemoveSelected = handleRemoveSelected(gridRef, syncRows);
   const removeSharer = handleRemoveSharer(gridRef, syncRows);
   const setSharedBy = handleSetSharedBy(gridRef, syncRows);
+
+  const setSelectMode = (on) => {
+    const api = gridRef.current.api;
+    api.stopEditing();
+    if (!on) deselect();
+    api.setColumnsVisible(["select"], on);
+    setSelecting(on);
+    setSelectedCount(0);
+  };
+
+  // Buttons below the items: an open cell keeps focus on the press, and is
+  // saved before the tap does its work
+  const isButton = (e) => e.target.closest("button, label, .MuiSwitch-root");
+  const handleSectionsMouseDown = (e) => {
+    if (isButton(e)) keepCellOpen(e);
+  };
+  const handleSectionsClick = (e) => {
+    if (isButton(e)) gridRef.current.api.stopEditing();
+  };
+
+  const handleSelectButton = () => {
+    if (!selecting || selectedCount === 0) return setSelectMode(!selecting);
+    gridRef.current.api.stopEditing();
+    onRemoveSelected();
+    // Ticks left over mean the delete was cancelled
+    if (gridRef.current.api.getSelectedRows().length === 0) {
+      setSelectMode(false);
+    }
+  };
+
+  const hasRows = state.rowData.length > 0;
+
+  // Clear all can empty the list while selecting
+  useEffect(() => {
+    if (hasRows || !selecting) return;
+    gridRef.current.api.setColumnsVisible(["select"], false);
+    setSelecting(false);
+    setSelectedCount(0);
+  }, [hasRows, selecting]);
+
+  const handleAddButton = () => {
+    const api = gridRef.current.api;
+    api.stopEditing(); // keep anything still being typed
+    let node;
+    // Renders the new row now, so editing can start within the tap and a phone
+    // opens its keyboard for the name
+    flushSync(() => {
+      node = addItem();
+    });
+    api.startEditingCell({ rowIndex: node.rowIndex, colKey: "name" });
+  };
+
+  const handleClearAll = () => {
+    gridRef.current.api.stopEditing(); // kept if the clear is cancelled
+    clearData();
+  };
 
   const onCellEditingStopped = () => {
     syncRows();
@@ -315,11 +326,6 @@ const Calculator = () => {
     state.people,
     toNumber(state.splitDivisor, 1)
   );
-  const splitDivisorText =
-    splitDivisor > 1
-      ? `Split ${splitDivisor}-ways`
-      : `Split ${splitDivisor}-way`;
-
   // With two or more people, their own section replaces the split lines
   const isShared = state.people.length >= 2;
   const byItem = state.splitMode === "item";
@@ -331,289 +337,140 @@ const Calculator = () => {
 
   return (
     <ThemeProvider theme={theme}>
-      <div className="calculator-container">
-        <div className="bill-header">
-          <TextField
-            id="billName"
-            value={state.billName}
-            variant="standard"
-            label="Bill Name"
-            onChange={handleBillNameChange}
-            fullWidth
-            margin="normal"
-            InputLabelProps={{ shrink: true }}
-            sx={{
-              "& .MuiInputLabel-root": {
-                fontSize: "1rem",
-              },
-              "& .MuiInputBase-input": {
-                fontSize: "1rem",
-              },
-            }}
-          />
+      <div className="calculator">
+        <Header
+          billName={state.billName}
+          onBillNameChange={handleBillNameChange}
+          onClear={handleClearAll}
+        />
+        <main className="column calculator-container">
           <PeopleSection
             people={state.people}
             onAdd={handleAddPeople}
             onRemove={handleRemovePerson}
           />
-        </div>
-        <div className="top-button-group">
-          <Button
-            variant="outlined"
-            color="danger"
-            startIcon={<ClearIcon />}
-            onClick={clearData}
-          >
-            Clear All
-          </Button>
-          <Button
-            variant="outlined"
-            color="danger"
-            startIcon={<DeleteIcon />}
-            onClick={onRemoveSelected}
-            aria-label="Delete selected rows"
-          >
-            Delete
-          </Button>
-        </div>
-        <div className="flex-grow">
-          <div
-            style={gridStyle}
-            className="ag-theme-alpine"
-            onClickCapture={handleGridClick}
-          >
-            <AgGridReact
-              ref={gridRef}
-              rowData={state.rowData}
-              getRowId={getRowId}
-              columnDefs={columnDefs}
-              defaultColDef={defaultColDef}
-              domLayout={"autoHeight"}
-              rowSelection="multiple"
-              suppressRowClickSelection={true}
-              animateRows={true}
-              stopEditingWhenCellsLoseFocus={true}
-              onCellEditingStopped={onCellEditingStopped}
-              singleClickEdit={singleClickEdit}
-            ></AgGridReact>
-          </div>
-        </div>
-        <div className="bottom-button-group">
-          <Button
-            sx={{ mx: { xs: 0.5, sm: "2em" }, mt: "1em", whiteSpace: "nowrap" }}
-            variant="standard"
-            color="neutral"
-            onClick={() => deselect()}
-          >
-            Unselect All
-          </Button>
-          <Button
-            sx={{ mx: { xs: 0.5, sm: "2em" }, mt: "1em", whiteSpace: "nowrap" }}
-            variant="contained"
-            color="primary"
-            startIcon={<AddIcon />}
-            onClick={() => addItem(undefined)}
-          >
-            Add row
-          </Button>
-        </div>
-        {isShared && (
-          <SplitModeSection
-            splitMode={state.splitMode}
-            onChange={(splitMode) =>
-              setState((prevState) => ({ ...prevState, splitMode }))
-            }
-          />
-        )}
-        {isShared && byItem && (
-          <WhoHadWhat
-            items={split.items}
-            people={state.people}
-            onChange={setSharedBy}
-          />
-        )}
-        <div
-          className={`options-results-container${isShared ? " has-owes" : ""}`}
-        >
-          <div className="options-container">
-            <Button
-              color="neutral"
-              sx={{ minHeight: 44 }}
-              aria-expanded={state.options}
-              onClick={handleToggleOptions}
-              startIcon={<TuneIcon />}
-              endIcon={state.options ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-            >
-              Options
-            </Button>
-            <Collapse in={state.options}>
-              <div>
-                <TextField
-                  id="discount-percentage"
-                  value={state.discountPercentage}
-                  type="number"
-                  variant="standard"
-                  label="Discount percent"
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">%</InputAdornment>
-                    ),
-                  }}
-                  inputProps={{
-                    min: 0,
-                    step: "1",
-                  }}
-                  onChange={handleDiscountPercentageChange}
-                />
-                <TaxSection
-                  bill={state}
-                  onTypeChange={(taxType) => updateTax(changeTaxType, taxType)}
-                  onStateChange={(code) => updateTax(chooseState, code)}
-                  onPercentageChange={(text) =>
-                    updateTax(typeTaxPercentage, text)
-                  }
-                  onAmountChange={(text) => updateTax(typeTaxAmount, text)}
-                  onRateDone={() => updateTax(rememberRate)}
-                  onUseAverage={() => updateTax(restoreAverage)}
-                />
-                <div className="tip-percentage">
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={state.tipType === "percentage"}
-                        onChange={(e) =>
-                          setState((prevState) => ({
-                            ...prevState,
-                            tipType: e.target.checked
-                              ? "percentage"
-                              : "absolute",
-                          }))
-                        }
-                        name="tipToggle"
-                        color="primary"
-                      />
-                    }
-                    label={state.tipType === "percentage" ? "Tip %" : "Tip $"}
-                    labelPlacement="start"
-                    sx={{ ml: "0px" }}
-                  />
-                  <TextField
-                    id="tip"
-                    value={state.tip}
-                    type="number"
-                    variant="standard"
-                    label="Tip"
-                    inputProps={{
-                      min: 0,
-                      step: "1",
-                    }}
-                    onChange={handleTipChange}
-                  />
+          <section className="card" aria-labelledby="items-label">
+            <div className="items-heading">
+              <h2 id="items-label" className="card-title">
+                Items
+              </h2>
+              {hasRows && (
+                <div className="items-actions">
+                  {selectedCount > 0 && (
+                    <Button
+                      className="text-action"
+                      onMouseDown={keepCellOpen}
+                      onClick={() => setSelectMode(false)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                  <Button
+                    className={`text-action${
+                      selectedCount > 0 ? " is-delete" : ""
+                    }`}
+                    onMouseDown={keepCellOpen}
+                    onClick={handleSelectButton}
+                  >
+                    {!selecting
+                      ? "Select"
+                      : selectedCount > 0
+                      ? `Delete ${selectedCount}`
+                      : "Done"}
+                  </Button>
                 </div>
-                {state.people.length < 2 && (
-                  <TextField
-                    id="split-divisor"
-                    value={state.splitDivisor}
-                    type="number"
-                    variant="standard"
-                    label="People"
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          {splitDivisorText}
-                        </InputAdornment>
-                      ),
-                    }}
-                    inputProps={{
-                      min: 1,
-                      step: "1",
-                    }}
-                    onChange={handleSplitDivisorChange}
-                  />
-                )}
-              </div>
-            </Collapse>
-          </div>
-          <div className="calculator-cost-breakdown">
-            <Typography>Subtotal: ${bill.subtotal.toFixed(2)}</Typography>
-            {bill.discount > 0 && (
-              <Typography variant="body1">
-                Discount: -${bill.discount.toFixed(2)}
-              </Typography>
-            )}
-            {bill.discount > 0 && (
-              <Typography>
-                Discounted Subtotal: $
-                {(bill.subtotal - bill.discount).toFixed(2)}
-              </Typography>
-            )}
-            <Typography>
-              {isTaxEstimated(state) ? "Tax, estimated" : "Tax"}: $
-              {bill.tax.toFixed(2)}
-            </Typography>
-            <div>
-              <Typography variant="body1">
-                Tip: ${bill.tip.toFixed(2)}
-                {state.tipType === "percentage" &&
-                  ` (${toNumber(state.tip).toFixed(2)}%)`}
-              </Typography>
-            </div>
-            <Typography>Total: ${bill.total.toFixed(2)}</Typography>
-            {shares.length === 1 && (
-              <Typography>
-                Split {splitDivisor}-ways: ${shares[0].amount.toFixed(2)}
-              </Typography>
-            )}
-            {shares.length > 1 && (
-              <>
-                <Typography>Split {splitDivisor}-ways:</Typography>
-                {shares.map((share) => (
-                  <Typography key={share.amount}>
-                    {describeShare(share)}
-                  </Typography>
-                ))}
-              </>
-            )}
-            <div>
-              <IconButton
-                color="neutral"
-                sx={{ width: 44, height: 44 }}
-                aria-label="Tip help"
-                aria-expanded={showHelpText}
-                onClick={toggleHelpText}
-              >
-                <LightbulbIcon />
-              </IconButton>
-              {showHelpText && (
-                <Typography variant="body2" style={{ marginTop: "8px" }}>
-                  The tip is applied to the subtotal before tax and excludes
-                  discounts.
-                </Typography>
               )}
             </div>
-          </div>
-        </div>
-        {isShared && (
-          <WhoOwesWhat
-            shares={split.shares}
-            total={bill.total}
-            byItem={byItem}
-            showItemCosts={state.showItemCosts}
-            onShowItemCostsChange={(showItemCosts) =>
-              setState((prevState) => ({ ...prevState, showItemCosts }))
-            }
-          />
-        )}
-        <div className="export-button-container">
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<FileDownloadIcon />}
-            onClick={handleExportPDF}
+            {!hasRows && <p className="no-items">No items yet</p>}
+            {/* Kept mounted when empty: the grid owns the rows */}
+            <div
+              className={`ag-theme-alpine items-grid${
+                hasRows ? "" : " is-empty"
+              }`}
+              onClickCapture={handleGridClick}
+            >
+              <AgGridReact
+                ref={gridRef}
+                rowData={state.rowData}
+                getRowId={getRowId}
+                columnDefs={columnDefs}
+                defaultColDef={defaultColDef}
+                domLayout={"autoHeight"}
+                headerHeight={28}
+                rowHeight={52}
+                rowSelection="multiple"
+                suppressRowClickSelection={true}
+                suppressNoRowsOverlay={true}
+                animateRows={true}
+                stopEditingWhenCellsLoseFocus={true}
+                onCellEditingStopped={onCellEditingStopped}
+                onSelectionChanged={(e) =>
+                  setSelectedCount(e.api.getSelectedRows().length)
+                }
+                singleClickEdit={singleClickEdit}
+              ></AgGridReact>
+            </div>
+            <Button
+              className="add-item"
+              fullWidth
+              onMouseDown={keepCellOpen}
+              onClick={handleAddButton}
+            >
+              + Add item
+            </Button>
+          </section>
+          <div
+            className="after-items"
+            onMouseDown={handleSectionsMouseDown}
+            onClickCapture={handleSectionsClick}
           >
-            Export PDF
-          </Button>
-        </div>
+            {isShared && (
+              <section className="card" aria-labelledby="split-mode-label">
+                <h2 id="split-mode-label" className="card-title">
+                  Split the bill
+                </h2>
+                <SplitModeSection
+                  splitMode={state.splitMode}
+                  onChange={(splitMode) =>
+                    setState((prevState) => ({ ...prevState, splitMode }))
+                  }
+                />
+                {byItem && (
+                  <WhoHadWhat
+                    items={split.items}
+                    people={state.people}
+                    onChange={setSharedBy}
+                  />
+                )}
+              </section>
+            )}
+            <BillCard
+              bill={state}
+              amounts={bill}
+              open={state.options}
+              onToggle={handleToggleOptions}
+              splitDivisor={splitDivisor}
+              shares={shares}
+              onChange={(change) => setState(change)}
+            />
+            {isShared && (
+              <WhoOwesWhat
+                shares={split.shares}
+                byItem={byItem}
+                showItemCosts={state.showItemCosts}
+                onShowItemCostsChange={(showItemCosts) =>
+                  setState((prevState) => ({ ...prevState, showItemCosts }))
+                }
+              />
+            )}
+          </div>
+        </main>
+        <BottomBar
+          total={bill.total}
+          estimated={isTaxEstimated(state)}
+          ready={state.loaded}
+          onExport={handleExportPDF}
+        />
       </div>
     </ThemeProvider>
   );
