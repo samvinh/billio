@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { parseNumberInput, toNumber } from "../../utils/calculatorUtils";
+import {
+  calculatePercentageTip,
+  parseNumberInput,
+  toNumber,
+} from "../../utils/calculatorUtils";
 import { formatMoney } from "../../utils/money";
 import {
   canChangeTipType,
@@ -10,15 +14,23 @@ import {
 } from "../../utils/tip";
 import UnitButtons from "./UnitButtons";
 
+// Longer amounts wouldn't fit under a button on a small phone
+const MAX_SHOWN = 99999.99;
+
+// What a button's percentage comes to, or "" for none to show
+const presetAmount = (subtotal, percent) => {
+  const tip = calculatePercentageTip(subtotal, percent);
+  return subtotal && Math.abs(tip) <= MAX_SHOWN ? formatMoney(tip) : "";
+};
+
 // Quick percentages, or any other tip typed in
-const TipSection = ({ bill, amount, onChange }) => {
+const TipSection = ({ bill, amount, subtotal, onChange }) => {
   const [otherChosen, setOtherChosen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [refused, setRefused] = useState(false);
 
   // Also open for a saved tip that no button stands for
-  const other =
-    otherChosen || (toNumber(bill.tip) !== 0 && !isPresetTip(bill));
+  const other = otherChosen || (toNumber(bill.tip) !== 0 && !isPresetTip(bill));
   const isPercentage = bill.tipType === "percentage";
   const pressed = (percent) =>
     !other && isPercentage && toNumber(bill.tip) === percent;
@@ -68,21 +80,26 @@ const TipSection = ({ bill, amount, onChange }) => {
       </div>
       {showHelp && (
         <p className="note">
-          A percentage tip is worked out on the subtotal, before any discount
-          or tax.
+          A percentage tip is worked out on the subtotal, before any discount or
+          tax.
         </p>
       )}
       <div className="tip-choices">
-        {TIP_PRESETS.map((percent) => (
-          <button
-            key={percent}
-            type="button"
-            aria-pressed={pressed(percent)}
-            onClick={() => choosePreset(percent)}
-          >
-            {percent}%
-          </button>
-        ))}
+        {TIP_PRESETS.map((percent) => {
+          const dollars = presetAmount(subtotal, percent);
+          return (
+            <button
+              key={percent}
+              type="button"
+              aria-label={dollars ? `${percent}%, ${dollars}` : undefined}
+              aria-pressed={pressed(percent)}
+              onClick={() => choosePreset(percent)}
+            >
+              {percent}%
+              {dollars && <span className="tip-dollars">{dollars}</span>}
+            </button>
+          );
+        })}
         <button type="button" aria-pressed={other} onClick={chooseOther}>
           Other
         </button>

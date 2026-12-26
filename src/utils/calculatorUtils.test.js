@@ -183,6 +183,7 @@ describe("calculateBill", () => {
       discount: 5,
       tax: 3.6,
       tip: 10,
+      fees: 0,
       total: 58.6,
     };
     expect(
@@ -208,7 +209,14 @@ describe("calculateBill", () => {
         tip: value,
         tipType: value,
       })
-    ).toEqual({ subtotal: 50, discount: 0, tax: 0, tip: 0, total: 50 });
+    ).toEqual({
+      subtotal: 50,
+      discount: 0,
+      tax: 0,
+      tip: 0,
+      fees: 0,
+      total: 50,
+    });
   });
 
   test("never returns -0", () => {
@@ -473,4 +481,27 @@ test.each([
   expect(parseSavedRows(JSON.stringify([{ ...row, sharedBy }]))).toEqual([
     kept ? { ...row, sharedBy } : row,
   ]);
+});
+
+test("adds fees to the total, outside every percentage", () => {
+  const rows = [{ qty: 1, price: 50 }];
+  const options = {
+    discountPercentage: 10,
+    taxPercentage: 8,
+    tip: 20,
+    tipType: "percentage",
+  };
+  const without = calculateBill(rows, options);
+  expect(calculateBill(rows, { ...options, fees: 3.42 })).toEqual({
+    ...without,
+    fees: 3.42,
+    total: 62.02,
+  });
+  expect(calculateBill(rows, { fees: "2.5" }).total).toBe(52.5);
+  ["", "abc", -1, NaN, Infinity, undefined].forEach((fees) =>
+    expect(calculateBill(rows, { fees })).toMatchObject({
+      fees: 0,
+      total: 50,
+    })
+  );
 });

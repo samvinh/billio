@@ -79,6 +79,71 @@
   margin-right: -8px;
 }
 
+/* Quiet, under Add item. Only as wide as its words, against stray taps. */
+.receipt-starts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 -8px;
+}
+
+.receipt-starts .text-action.text-action {
+  margin: 0;
+  padding: 0 16px;
+  font-weight: 400;
+}
+
+.save-warning {
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.notice p {
+  flex: 1;
+  margin: 4px 0;
+  line-height: 1.4;
+}
+
+.text-split {
+  margin-top: 12px;
+}
+
+.text-split-button.text-split-button {
+  min-height: 48px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  color: var(--focus);
+  font-size: 1rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.text-split .note {
+  margin-top: 8px;
+}
+
+.text-split .text-split-text {
+  width: 100%;
+  height: auto;
+  margin-top: 4px;
+  padding: 10px 12px;
+  line-height: 1.4;
+  resize: none;
+}
+
 .text-action.is-delete {
   color: var(--danger);
   font-weight: 700;
@@ -875,9 +940,24 @@
 
 .after-items .tip-choices button {
   height: 48px;
+  padding: 0;
   border: 1.5px solid var(--edge);
   border-radius: 10px;
   font-weight: 500;
+  line-height: 1.2;
+}
+
+/* The amount, on a second line inside the same height */
+.tip-dollars {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.tip-choices [aria-pressed="true"] .tip-dollars {
+  color: inherit;
 }
 
 .after-items .tip-choices button[aria-pressed="true"] {
@@ -897,6 +977,11 @@
 .percent-box {
   margin-bottom: 8px;
   padding: 0 14px 0 12px;
+}
+
+/* A $ goes before the box, a % after */
+.percent-box span:first-child {
+  margin-right: 4px;
 }
 
 .people-count {

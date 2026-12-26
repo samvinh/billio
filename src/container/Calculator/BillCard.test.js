@@ -14,7 +14,10 @@ const rows = [{ id: "1", qty: 1, name: "Dinner", price: 80 }];
 const saved = (key) => window.localStorage.getItem(key);
 const settle = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-const button = (name) => screen.getByRole("button", { name });
+// A tip button's name goes on to say its amount
+const named = (name) =>
+  /^\d+%$/.test(name) ? new RegExp(`^${name}(,|$)`) : name;
+const button = (name) => screen.getByRole("button", { name: named(name) });
 const queryButton = (name) => screen.queryByRole("button", { name });
 const tap = (name) => fireEvent.click(button(name));
 const heading = () => button("Tax, tip and discount");
@@ -249,4 +252,29 @@ test("Cancel leaves Select and deletes nothing", async () => {
   tap("Select");
   await settle();
   expect(queryButton("Cancel")).toBeNull();
+});
+
+test("shows each tip in dollars, the same as the tip charged", async () => {
+  await load({
+    rowData: JSON.stringify([{ id: "1", qty: 3, price: 36.67 }]),
+    discountPercentage: "10",
+  });
+  const names = () =>
+    ["15%", "18%", "20%"].map((name) =>
+      button(name).getAttribute("aria-label")
+    );
+  expect(names()).toEqual(["15%, $16.50", "18%, $19.80", "20%, $22.00"]);
+  expect(button("18%").textContent).toBe("18%$19.80");
+  tap("18%");
+  expect(lines()).toContain("Tip, 18%$19.80");
+  expect(button("Other").textContent).toBe("Other");
+});
+
+test.each([
+  ["nothing to tip on", []],
+  ["an amount too long to fit", [{ id: "1", qty: 1, price: 800000 }]],
+])("shows only the percentages with %s", async (_, rows) => {
+  await load({ rowData: JSON.stringify(rows) });
+  expect(button("20%").textContent).toBe("20%");
+  expect(button("20%").hasAttribute("aria-label")).toBe(false);
 });

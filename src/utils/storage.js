@@ -16,9 +16,28 @@ export const writeItem = (key, value) => {
   }
 };
 
+// The open bill's own keys. Saved bills and preferences are not among them.
+const BILL_KEYS = [
+  "billName",
+  "rowData",
+  "people",
+  "contributors",
+  "discountPercentage",
+  "taxPercentage",
+  "taxType",
+  "taxAmount",
+  "taxPercentEstimated",
+  "tip",
+  "tipType",
+  "fees",
+  "splitDivisor",
+  "splitMode",
+  "copyStamp",
+];
+
 export const clearStorage = () => {
   try {
-    window.localStorage.clear();
+    BILL_KEYS.forEach((key) => window.localStorage.removeItem(key));
   } catch {
     // nothing to clear
   }

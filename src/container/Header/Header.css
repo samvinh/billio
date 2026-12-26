@@ -24,9 +24,15 @@
   font-weight: 700;
 }
 
+.header-actions {
+  display: flex;
+  gap: 4px;
+  margin-right: -8px;
+}
+
+.app-header .header-button,
 .app-header .clear-all {
   min-height: 44px;
-  margin-right: -8px;
   font-size: 15px;
   text-transform: none;
 }

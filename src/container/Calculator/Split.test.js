@@ -166,10 +166,7 @@ test("shows item costs when switched on, and remembers it", async () => {
   expect(costs().checked).toBe(false);
   fireEvent.click(costs());
   expect(saved("showItemCosts")).toBe("true");
-  expect(lines(personItems()[0])).toEqual([
-    "Pizza 1/3$6.67",
-    "Wine 1/3$6.00",
-  ]);
+  expect(lines(personItems()[0])).toEqual(["Pizza 1/3$6.67", "Wine 1/3$6.00"]);
   expect(lines(personItems()[1])).toEqual([
     "Pizza 1/3$6.67",
     "Salad$12.00",
@@ -209,7 +206,11 @@ test("splits evenly, extra cents first, without opening rows", async () => {
   expect(button("By item").getAttribute("aria-pressed")).toBe("false");
   expect(section("Who had what?")).toBeNull();
   expect(personRows()).toEqual(["Alex$19.54", "Bo$19.53", "Cy$19.53"]);
-  expect(within(owes()).queryByRole("button")).toBeNull();
+  expect(
+    within(owes())
+      .getAllByRole("button")
+      .map((b) => b.textContent)
+  ).toEqual(["Text the split"]);
   expect(within(owes()).queryByLabelText("Show item costs")).toBeNull();
   expect(owes().textContent).toContain("Shares add up to $58.60");
   expect(screen.queryByText(/ways/)).toBeNull();

@@ -19,6 +19,16 @@ const toggleRow = ({ node, event }) => {
 const keepClosedCell = ({ editing, event }) =>
   !editing && (event.key === "Backspace" || event.key === "Delete");
 
+// Cents, so 14.5 shows as 14.50. Only on screen: the box still opens with the
+// value as typed. More decimals are left alone, as rounding them could show a
+// different price from the one a line is worked out from.
+export const formatPrice = ({ value }) => {
+  const number = Number(value);
+  const cents = Number((number * 100).toPrecision(15));
+  const isPrice = String(value ?? "").trim() !== "" && Number.isInteger(cents);
+  return isPrice ? number.toFixed(2) : value;
+};
+
 // Widths include the 8px gap drawn inside every column but the last
 const numberColDef = {
   editable: true,
@@ -50,5 +60,10 @@ export const columnDefs = [
     autoHeight: true,
     cellClass: "name-cell",
   },
-  { ...numberColDef, field: "price", width: 92 },
+  {
+    ...numberColDef,
+    field: "price",
+    width: 92,
+    valueFormatter: formatPrice,
+  },
 ];

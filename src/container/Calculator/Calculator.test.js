@@ -117,7 +117,11 @@ test("exports once, from the bill as it was when tapped", async () => {
   await act(async () => finishLoading({ createPdf }));
 
   expect(createPdf).toHaveBeenCalledTimes(1);
-  expect(download).toHaveBeenCalledWith(expect.stringMatching(/^Bill_Lunch_/));
+  expect(download).toHaveBeenCalledWith(
+    expect.stringMatching(
+      /^Lunch - \w{3} \d+, \d{4} - \d+\.\d\d [AP]M - \$0\.00\.pdf$/
+    )
+  );
 });
 
 test("says so when the PDF can't be loaded, then lets the user retry", async () => {

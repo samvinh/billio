@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { flushSync } from "react-dom";
 import { AgGridReact } from "ag-grid-react";
 import Button from "@mui/material/Button";
@@ -16,6 +17,7 @@ import {
 } from "../../config/gridConfig";
 import {
   handleAddItem,
+  handleAddReceipt,
   handleClearData,
   handleDeselectAll,
   handleRemoveRow,
@@ -30,15 +32,11 @@ import {
   calculateSplitShares,
   emptyBill,
   toNumber,
-  parseSavedRows,
 } from "../../utils/calculatorUtils";
 import {
   addPeople,
   evenSplitCount,
   hasItems,
-  joinNames,
-  parsePeople,
-  peopleFromOldBill,
   removePerson,
 } from "../../utils/people";
 import { summarizeSplit } from "../../utils/splitView";
@@ -53,10 +51,23 @@ import SplitModeSection from "./SplitModeSection";
 import WhoHadWhat from "./WhoHadWhat";
 import WhoOwesWhat from "./WhoOwesWhat";
 import BillCard from "./BillCard";
-import { clearedTax, isTaxEstimated, parseSavedTax } from "../../utils/tax";
+import { clearedTax, isTaxEstimated, rememberRate } from "../../utils/tax";
+import { planReceipt } from "../../utils/receiptReview";
 import { buildBillPdf } from "../../utils/billPdf";
+import { canSharePdf, deliverPdf } from "../../utils/sharePdf";
+import { splitMessage } from "../../utils/splitMessage";
+import {
+  duplicateBill,
+  isBlank,
+  loadBills,
+  newBillId,
+  removeBill,
+  updateBills,
+} from "../../utils/savedBills";
+import { asShown, loadOpenBill, persist } from "./billStore";
+import BillsSheet from "./BillsSheet";
+import TextSplit from "./TextSplit";
 import { loadPdfMake } from "../../utils/loadPdfMake";
-import { readItem, writeItem } from "../../utils/storage";
 
 // Whether the price of the bottom row is the cell being edited
 const isLastPrice = (api, cell) =>
@@ -71,8 +82,28 @@ const findUntouchedRow = (api) => {
   return [last, newest].find((node) => node && isUntouched(node.data));
 };
 
+// Kept out of the first load, as most bills are typed in
+const loadReceiptSheet = () => import("./PasteReceipt");
+const loadBillLink = () => import("../../utils/billLink");
+
+const COPY_NOTE =
+  "This is your copy. Changes here won't change the original.";
+
+const Notice = ({ children, onClose }) => (
+  <div className="notice">
+    <p>{children}</p>
+    <Button className="text-action" onClick={onClose}>
+      Close
+    </Button>
+  </div>
+);
+
 const Calculator = () => {
   const exportingRef = useRef(false);
+
+  // Phones that can share files get their share menu instead of a download
+  const touch = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const sharing = touch && canSharePdf();
 
   const handleExportPDF = async () => {
     if (exportingRef.current) return; // ignore double taps
@@ -83,18 +114,16 @@ const Calculator = () => {
     gridRef.current.api.stopEditing();
     blankRow.settle(true);
     const rowData = getRowData(gridRef.current.api);
-    const { pdfFilename, docDefinition } = buildBillPdf(
-      {
-        ...state,
-        rowData,
-        ...calculateBill(rowData, state),
-        taxEstimated: isTaxEstimated(state),
-        tipPercentage: toNumber(state.tip),
-        contributors: joinNames(state.people),
-        splitDivisor: evenSplitCount(state.people, state.splitDivisor),
-      },
-      new Date()
-    );
+    const snapshot = {
+      ...state,
+      rowData,
+      ...calculateBill(rowData, state),
+      taxEstimated: isTaxEstimated(state),
+      tipPercentage: toNumber(state.tip),
+      splitDivisor: evenSplitCount(state.people, state.splitDivisor),
+    };
+    const now = new Date();
+    const build = () => buildBillPdf(snapshot, now);
 
     try {
       let pdfMake;
@@ -106,15 +135,23 @@ const Calculator = () => {
         );
         return;
       }
-      pdfMake.createPdf(docDefinition).download(pdfFilename);
+      await deliverPdf({
+        pdfMake,
+        makeDefinition: () => build().docDefinition,
+        filename: build().pdfFilename,
+        share: sharing,
+      });
     } finally {
       exportingRef.current = false;
     }
   };
 
-  // Load the PDF code shortly after startup so exporting is quick
+  // Load the PDF and receipt code shortly after startup so both are quick
   useEffect(() => {
-    const timer = setTimeout(() => loadPdfMake().catch(() => {}), 2000);
+    const timer = setTimeout(() => {
+      loadPdfMake().catch(() => {});
+      loadReceiptSheet().catch(() => {});
+    }, 2000);
     return () => clearTimeout(timer);
   }, []);
 
@@ -126,6 +163,9 @@ const Calculator = () => {
     savedTaxRates: {},
     pendingRateState: "", // a typed rate not yet remembered; never stored
     loaded: false, // nothing is saved until the saved bill has been read
+    billId: "", // the saved bill this is
+    fromLink: "", // set when it's a copy made from a link
+    noteClosed: false, // the line saying so
     clearCount: 0,
     options: false,
   });
@@ -133,6 +173,15 @@ const Calculator = () => {
   const gridRef = useRef();
   const gridBoxRef = useRef();
   const addButtonRef = useRef();
+  const pasteButtonRef = useRef();
+  const scanButtonRef = useRef();
+  const photoInputRef = useRef();
+  const openerRef = useRef(); // the button the sheet came from
+
+  // The paste receipt sheet: its component once loaded, until it has closed
+  const [ReceiptSheet, setReceiptSheet] = useState(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [photo, setPhoto] = useState(null); // { file }, new at each pick
 
   // The open cell, for the button under the rows and for scrolling
   const [openCell, setOpenCell] = useState(null);
@@ -141,82 +190,50 @@ const Calculator = () => {
   const [selecting, setSelecting] = useState(false);
   const [selectedCount, setSelectedCount] = useState(0);
 
-  // Copy the rows from the grid into state and save them
+  const [saveFailed, setSaveFailed] = useState(false);
+  // Links: the code for them, and what to say about one that was opened
+  const linkCode = useRef();
+  const handleLink = useRef();
+  const [gridReady, setGridReady] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
+  const [said, setSaid] = useState(""); // for screen readers, once
+  // The bills sheet, with the list as it was read
+  const [billsOpen, setBillsOpen] = useState(false);
+  const [bills, setBills] = useState([]);
+
+  // Copy the rows from the grid into state, which saves them
   const syncRows = useCallback(() => {
     if (!gridRef.current) return;
 
     const rowData = getRowData(gridRef.current.api);
     setState((prevState) => ({ ...prevState, rowData }));
-    writeItem("rowData", JSON.stringify(rowData));
   }, []);
 
   useEffect(() => {
-    const billName = readItem("billName") || "";
-    const rowData = parseSavedRows(readItem("rowData"));
-    const discountPercentage = toNumber(readItem("discountPercentage"));
-    const tax = parseSavedTax(readItem);
-    const tip = toNumber(readItem("tip"));
-    const splitDivisor = toNumber(readItem("splitDivisor"), 1);
-    const tipType =
-      readItem("tipType") === "percentage" ? "percentage" : "absolute";
-    // Bills saved before the people list only have the contributors text
-    const savedPeople = readItem("people");
-    const people =
-      savedPeople === null
-        ? peopleFromOldBill(readItem("contributors"), splitDivisor)
-        : parsePeople(savedPeople);
-    const splitMode = readItem("splitMode") === "item" ? "item" : "even";
-    const showItemCosts = readItem("showItemCosts") === "true";
-
+    const { id, bill, ok } = loadOpenBill();
     setState((prevState) => ({
       ...prevState,
-      billName,
-      people,
-      rowData,
-      discountPercentage,
-      ...tax,
-      tip,
-      splitDivisor,
-      tipType,
-      splitMode,
-      showItemCosts,
+      ...bill,
+      billId: id,
       loaded: true,
     }));
+    if (!ok) setSaveFailed(true);
   }, []);
 
-  // The saves wait for the load: StrictMode runs effects twice, and the second
-  // load would otherwise read back an empty bill
+  // The bill saves itself as it changes, always together with its ID, so a late
+  // save can't land in another bill. It waits for the load: StrictMode runs
+  // effects twice, and the second load would otherwise read back an empty bill.
   useEffect(() => {
     if (!state.loaded) return;
-    writeItem("billName", state.billName);
-    writeItem("rowData", JSON.stringify(state.rowData));
-  }, [state.loaded, state.billName, state.rowData]);
-
-  // Must stay below the load effect, which checks for a saved people list
-  useEffect(() => {
-    if (!state.loaded) return;
-    writeItem("people", JSON.stringify(state.people));
-    // Older versions of the app read this
-    writeItem("contributors", joinNames(state.people));
-  }, [state.loaded, state.people]);
-
-  useEffect(() => {
-    if (!state.loaded) return;
-    writeItem("tipType", state.tipType);
-    writeItem("discountPercentage", state.discountPercentage);
-    writeItem("taxPercentage", state.taxPercentage);
-    writeItem("taxType", state.taxType);
-    writeItem("taxAmount", state.taxAmount);
-    writeItem("taxState", state.taxState);
-    writeItem("savedTaxRates", JSON.stringify(state.savedTaxRates));
-    writeItem("taxPercentEstimated", state.taxPercentEstimated);
-    writeItem("tip", state.tip);
-    writeItem("splitDivisor", state.splitDivisor);
-    writeItem("splitMode", state.splitMode);
-    writeItem("showItemCosts", state.showItemCosts);
+    setSaveFailed(!persist(state.billId, state));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.loaded,
+    state.billId,
     state.clearCount, // Clear All empties storage, so save again
+    state.billName,
+    state.rowData,
+    state.people,
     state.taxPercentage,
     state.taxType,
     state.taxAmount,
@@ -226,9 +243,12 @@ const Calculator = () => {
     state.discountPercentage,
     state.tip,
     state.tipType,
+    state.fees,
     state.splitDivisor,
     state.splitMode,
     state.showItemCosts,
+    state.fromLink,
+    state.noteClosed,
   ]);
 
   const handleBillNameChange = (e) =>
@@ -261,10 +281,16 @@ const Calculator = () => {
 
   const addItem = handleAddItem(gridRef, syncRows);
   const clearData = handleClearData(gridRef, (newState) => {
+    // Its saved copy goes too, and what follows is a new bill
+    updateBills((list) => removeBill(list, state.billId));
+    const billId = newBillId();
     setState((prevState) => ({
       ...prevState,
       ...newState,
       ...clearedTax(prevState),
+      billId,
+      fromLink: "",
+      noteClosed: false,
       clearCount: prevState.clearCount + 1,
     }));
   });
@@ -274,6 +300,7 @@ const Calculator = () => {
   const blankRow = useBlankRow(gridRef, handleRemoveRow(gridRef, syncRows));
   const removeSharer = handleRemoveSharer(gridRef, syncRows);
   const setSharedBy = handleSetSharedBy(gridRef, syncRows);
+  const addReceipt = handleAddReceipt(gridRef, syncRows);
 
   const setSelectMode = (on) => {
     const api = gridRef.current.api;
@@ -293,6 +320,54 @@ const Calculator = () => {
   };
   const handleSectionsClick = (e) => {
     if (isButton(e)) gridRef.current.api.stopEditing();
+  };
+
+  const openReceipt = async (file) => {
+    gridRef.current.api.stopEditing();
+    blankRow.settle(true);
+    try {
+      const { default: Sheet } = await loadReceiptSheet();
+      setReceiptSheet(() => Sheet);
+      setPhoto(file ? { file } : null);
+      setReceiptOpen(true);
+    } catch {
+      window.alert(
+        `${
+          file ? "Scan" : "Paste"
+        } receipt couldn't be opened. Please check your connection and try again.`
+      );
+    }
+  };
+
+  // The phone's own picker. Nothing changes until a photo is chosen.
+  const pickPhoto = () => photoInputRef.current.click();
+  const handlePhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same photo can be picked again
+    if (!file) return;
+    if (!receiptOpen) openerRef.current = scanButtonRef;
+    openReceipt(file);
+  };
+
+  // All at once: the rows through the grid, then tax, tip and discount
+  const handleReceipt = (values, keep) => {
+    if (!receiptOpen) return; // ignore double taps
+    const api = gridRef.current.api;
+    const { rows, settings } = planReceipt(
+      values,
+      getRowData(api),
+      state,
+      keep
+    );
+    addReceipt(rows, findUntouchedRow(api)?.data);
+    setState((prevState) => ({ ...rememberRate(prevState), ...settings }));
+    setReceiptOpen(false);
+  };
+
+  const handleReceiptGone = () => {
+    setReceiptSheet(null); // drops the pasted text
+    setPhoto(null);
+    openerRef.current?.current?.focus({ preventScroll: true });
   };
 
   const handleSelectButton = () => {
@@ -372,6 +447,180 @@ const Calculator = () => {
     clearData();
   };
 
+  // Put another bill on screen. The one there has already been saved.
+  const showBill = (billId, next) => {
+    setLinkFailed(false);
+    setSaid("");
+    const api = gridRef.current.api;
+    setSelectMode(false);
+    const old = [];
+    api.forEachNode((node) => old.push(node.data));
+    api.applyTransaction({ remove: old });
+    api.applyTransaction({ add: next.rowData });
+    setOpenCell(null);
+    setState((prevState) => ({
+      ...rememberRate(prevState),
+      ...next,
+      billId,
+      options: false,
+      clearCount: prevState.clearCount + 1, // closes what was opened
+    }));
+  };
+
+  const blankBill = () => ({
+    ...emptyBill,
+    rowData: [],
+    ...clearedTax(state),
+    fromLink: "",
+    noteClosed: false,
+  });
+
+  // Saves what's on screen first, an open cell included, so the list is current
+  const openBills = () => {
+    const api = gridRef.current.api;
+    api.stopEditing();
+    blankRow.settle(true);
+    const rowData = getRowData(api);
+    setSaveFailed(!persist(state.billId, { ...state, rowData }));
+    setBills(loadBills()); // another tab may have changed it
+    setBillsOpen(true);
+  };
+
+  // Another bill replaces the one on screen, so ask if that one isn't saved.
+  // Saving again answers that, and works once there's room.
+  const mayLeave = () => {
+    const rowData = getRowData(gridRef.current.api);
+    const current = { ...state, rowData };
+    const ok = persist(state.billId, current);
+    setSaveFailed(!ok);
+    return (
+      ok ||
+      isBlank(current) ||
+      window.confirm(
+        "This bill isn't saved on this device. Leave it anyway? You'll lose it."
+      )
+    );
+  };
+
+  const newBill = () => {
+    if (!mayLeave()) return;
+    showBill(newBillId(), blankBill());
+    setBillsOpen(false);
+  };
+
+  const openBill = (id) => {
+    const list = loadBills();
+    const entry = list.find((other) => other.id === id);
+    if (!entry) return setBills(list); // deleted in another tab
+    if (id !== state.billId) {
+      if (!mayLeave()) return;
+      showBill(id, asShown(entry));
+    }
+    setBillsOpen(false);
+  };
+
+  // Both say whether it was saved
+  const changeBills = (change) => {
+    const { ok, bills: list } = updateBills(change);
+    setBills(list);
+    setSaveFailed(!ok);
+    return ok;
+  };
+  const copyBill = (id) => changeBills((list) => duplicateBill(list, id));
+  const deleteBill = (id) => {
+    const ok = changeBills((list) => removeBill(list, id));
+    if (ok && id === state.billId) showBill(newBillId(), blankBill());
+    return ok;
+  };
+
+  // Asked at the tap, so read the rows from the grid. The link is made there
+  // and then too, as waiting would stop the share menu from opening.
+  const getSplitText = () => {
+    const bill = { ...state, rowData: getRowData(gridRef.current.api) };
+    const text = splitMessage(bill);
+    const { origin, pathname } = window.location;
+    const link =
+      text &&
+      linkCode.current?.makeLink(bill, state.billId, origin + pathname);
+    return link ? `${text}\n\nOpen the bill:\n${link}` : text;
+  };
+
+  // Show the bill in a link: their own, the copy made before, or a new copy.
+  // The bill on screen is saved first.
+  const openLink = async (hash) => {
+    let code;
+    try {
+      code = await loadBillLink();
+    } catch {
+      window.alert(
+        "The link couldn't be opened. Please check your connection and reload."
+      );
+      return;
+    }
+    // Out of the address, so a reload or a shared address doesn't bring it back
+    const done = () => {
+      const { pathname, search } = window.location;
+      window.history.replaceState(null, "", pathname + search);
+    };
+    handleLink.current(code, hash, done);
+  };
+
+  // Runs with the state as it is once the code has loaded
+  handleLink.current = (code, hash, done) => {
+    if (window.location.hash !== hash) return; // already handled
+    done();
+    const found = code.readLink(hash);
+    setBillsOpen(false);
+    setReceiptOpen(false);
+    if (!found) {
+      setLinkFailed(true);
+      setSaid("This link didn't work. Ask for a new one.");
+      return;
+    }
+    setLinkFailed(false);
+
+    const { id, key, bill } = found;
+    gridRef.current.api.stopEditing();
+    blankRow.settle(true);
+    const list = loadBills();
+    const entry =
+      list.find((other) => other.id === id) ||
+      list.find((other) => other.fromLink === key);
+    const isOpen = entry
+      ? entry.id === state.billId
+      : id === state.billId || key === state.fromLink;
+    // The line about a copy is read out unless there's none to show
+    const before = entry || (isOpen && state);
+    const hasNote = before
+      ? Boolean(before.fromLink) && !before.noteClosed
+      : true;
+    if (!isOpen) {
+      if (!mayLeave()) return;
+      if (entry) {
+        showBill(entry.id, asShown(entry));
+      } else {
+        const billId = newBillId();
+        const copy = { ...blankBill(), ...bill, fromLink: key };
+        setSaveFailed(!persist(billId, { ...state, ...copy }));
+        showBill(billId, copy);
+      }
+    }
+    setSaid(hasNote ? COPY_NOTE : "");
+  };
+
+  // A link the app was opened with, or one followed while it's open
+  useEffect(() => {
+    if (!state.loaded || !gridReady) return;
+    const follow = () => {
+      const { hash } = window.location;
+      if (hash.startsWith("#b=")) openLink(hash);
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.loaded, gridReady]);
+
   const updateOpenCell = () => {
     const api = gridRef.current?.api;
     if (!api || api.isDestroyed()) return;
@@ -409,6 +658,15 @@ const Calculator = () => {
   };
 
   const bill = calculateBill(state.rowData, state);
+  const message = splitMessage(state);
+  // Loaded ahead, so that the link is ready at the tap
+  const hasMessage = Boolean(message);
+  useEffect(() => {
+    if (!hasMessage) return;
+    loadBillLink()
+      .then((code) => (linkCode.current = code))
+      .catch(() => {}); // the text goes without a link
+  }, [hasMessage]);
   const splitDivisor = evenSplitCount(
     state.people,
     toNumber(state.splitDivisor, 1)
@@ -429,9 +687,34 @@ const Calculator = () => {
           billName={state.billName}
           onBillNameChange={handleBillNameChange}
           onClear={handleClearAll}
+          onBills={openBills}
         />
         <main className="column calculator-container">
+          <p
+            className={saveFailed ? "save-warning" : "visually-hidden"}
+            role="status"
+          >
+            {saveFailed ? "This bill can't be saved on this device." : ""}
+          </p>
+          <p className="visually-hidden" role="status">
+            {said}
+          </p>
+          {linkFailed && (
+            <Notice onClose={() => setLinkFailed(false)}>
+              This link didn't work. Ask for a new one.
+            </Notice>
+          )}
+          {state.fromLink && !state.noteClosed && (
+            <Notice
+              onClose={() =>
+                setState((prevState) => ({ ...prevState, noteClosed: true }))
+              }
+            >
+              {COPY_NOTE}
+            </Notice>
+          )}
           <PeopleSection
+            key={`people-${state.clearCount}`}
             people={state.people}
             onAdd={handleAddPeople}
             onRemove={handleRemovePerson}
@@ -480,6 +763,7 @@ const Calculator = () => {
             >
               <AgGridReact
                 ref={gridRef}
+                onGridReady={() => setGridReady(true)}
                 rowData={state.rowData}
                 getRowId={getRowId}
                 columnDefs={columnDefs}
@@ -510,6 +794,37 @@ const Calculator = () => {
             >
               {isNext ? "Next item" : "+ Add item"}
             </Button>
+            {!selecting && (
+              <div className="receipt-starts">
+                <Button
+                  ref={scanButtonRef}
+                  className="text-action scan-receipt"
+                  onMouseDown={keepCellOpen}
+                  onClick={pickPhoto}
+                >
+                  Scan receipt
+                </Button>
+                <Button
+                  ref={pasteButtonRef}
+                  className="text-action paste-receipt"
+                  onMouseDown={keepCellOpen}
+                  onClick={() => {
+                    openerRef.current = pasteButtonRef;
+                    openReceipt();
+                  }}
+                >
+                  Paste receipt
+                </Button>
+              </div>
+            )}
+            <input
+              ref={photoInputRef}
+              className="photo-input"
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handlePhoto}
+            />
           </section>
           <div
             className="after-items"
@@ -529,6 +844,7 @@ const Calculator = () => {
                 />
                 {byItem && (
                   <WhoHadWhat
+                    key={state.clearCount}
                     items={split.items}
                     people={state.people}
                     onChange={setSharedBy}
@@ -544,9 +860,12 @@ const Calculator = () => {
               splitDivisor={splitDivisor}
               shares={shares}
               onChange={(change) => setState(change)}
+              textSplit={!isShared && <TextSplit message={message} getText={getSplitText} />}
             />
             {isShared && (
               <WhoOwesWhat
+                key={state.clearCount}
+                textSplit={<TextSplit message={message} getText={getSplitText} />}
                 shares={split.shares}
                 byItem={byItem}
                 showItemCosts={state.showItemCosts}
@@ -562,7 +881,31 @@ const Calculator = () => {
           estimated={isTaxEstimated(state)}
           ready={state.loaded}
           onExport={handleExportPDF}
+          share={sharing}
         />
+        <BillsSheet
+          open={billsOpen}
+          bills={bills}
+          currentId={state.billId}
+          saveFailed={saveFailed}
+          onNew={newBill}
+          onOpen={openBill}
+          onCopy={copyBill}
+          onDelete={deleteBill}
+          onClose={() => setBillsOpen(false)}
+        />
+        {ReceiptSheet && (
+          <ReceiptSheet
+            open={receiptOpen}
+            photo={photo}
+            onPickPhoto={pickPhoto}
+            bill={state}
+            rows={state.rowData}
+            onAdd={handleReceipt}
+            onClose={() => setReceiptOpen(false)}
+            onExited={handleReceiptGone}
+          />
+        )}
       </div>
     </ThemeProvider>
   );
