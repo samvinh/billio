@@ -64,7 +64,7 @@ import {
   removeBill,
   updateBills,
 } from "../../utils/savedBills";
-import { loadOpenBill, persist } from "./billStore";
+import { asShown, loadOpenBill, persist } from "./billStore";
 import BillsSheet from "./BillsSheet";
 import TextSplit from "./TextSplit";
 import { loadPdfMake } from "../../utils/loadPdfMake";
@@ -84,6 +84,19 @@ const findUntouchedRow = (api) => {
 
 // Kept out of the first load, as most bills are typed in
 const loadReceiptSheet = () => import("./PasteReceipt");
+const loadBillLink = () => import("../../utils/billLink");
+
+const COPY_NOTE =
+  "This is your copy. Changes here won't change the original.";
+
+const Notice = ({ children, onClose }) => (
+  <div className="notice">
+    <p>{children}</p>
+    <Button className="text-action" onClick={onClose}>
+      Close
+    </Button>
+  </div>
+);
 
 const Calculator = () => {
   const exportingRef = useRef(false);
@@ -151,6 +164,8 @@ const Calculator = () => {
     pendingRateState: "", // a typed rate not yet remembered; never stored
     loaded: false, // nothing is saved until the saved bill has been read
     billId: "", // the saved bill this is
+    fromLink: "", // set when it's a copy made from a link
+    noteClosed: false, // the line saying so
     clearCount: 0,
     options: false,
   });
@@ -176,6 +191,12 @@ const Calculator = () => {
   const [selectedCount, setSelectedCount] = useState(0);
 
   const [saveFailed, setSaveFailed] = useState(false);
+  // Links: the code for them, and what to say about one that was opened
+  const linkCode = useRef();
+  const handleLink = useRef();
+  const [gridReady, setGridReady] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
+  const [said, setSaid] = useState(""); // for screen readers, once
   // The bills sheet, with the list as it was read
   const [billsOpen, setBillsOpen] = useState(false);
   const [bills, setBills] = useState([]);
@@ -226,6 +247,8 @@ const Calculator = () => {
     state.splitDivisor,
     state.splitMode,
     state.showItemCosts,
+    state.fromLink,
+    state.noteClosed,
   ]);
 
   const handleBillNameChange = (e) =>
@@ -266,6 +289,8 @@ const Calculator = () => {
       ...newState,
       ...clearedTax(prevState),
       billId,
+      fromLink: "",
+      noteClosed: false,
       clearCount: prevState.clearCount + 1,
     }));
   });
@@ -424,6 +449,8 @@ const Calculator = () => {
 
   // Put another bill on screen. The one there has already been saved.
   const showBill = (billId, next) => {
+    setLinkFailed(false);
+    setSaid("");
     const api = gridRef.current.api;
     setSelectMode(false);
     const old = [];
@@ -440,7 +467,13 @@ const Calculator = () => {
     }));
   };
 
-  const blankBill = () => ({ ...emptyBill, rowData: [], ...clearedTax(state) });
+  const blankBill = () => ({
+    ...emptyBill,
+    rowData: [],
+    ...clearedTax(state),
+    fromLink: "",
+    noteClosed: false,
+  });
 
   // Saves what's on screen first, an open cell included, so the list is current
   const openBills = () => {
@@ -481,7 +514,7 @@ const Calculator = () => {
     if (!entry) return setBills(list); // deleted in another tab
     if (id !== state.billId) {
       if (!mayLeave()) return;
-      showBill(id, entry.bill);
+      showBill(id, asShown(entry));
     }
     setBillsOpen(false);
   };
@@ -500,9 +533,93 @@ const Calculator = () => {
     return ok;
   };
 
-  // Asked at the tap, so read the rows from the grid
-  const getSplitText = () =>
-    splitMessage({ ...state, rowData: getRowData(gridRef.current.api) });
+  // Asked at the tap, so read the rows from the grid. The link is made there
+  // and then too, as waiting would stop the share menu from opening.
+  const getSplitText = () => {
+    const bill = { ...state, rowData: getRowData(gridRef.current.api) };
+    const text = splitMessage(bill);
+    const { origin, pathname } = window.location;
+    const link =
+      text &&
+      linkCode.current?.makeLink(bill, state.billId, origin + pathname);
+    return link ? `${text}\n\nOpen the bill:\n${link}` : text;
+  };
+
+  // Show the bill in a link: their own, the copy made before, or a new copy.
+  // The bill on screen is saved first.
+  const openLink = async (hash) => {
+    let code;
+    try {
+      code = await loadBillLink();
+    } catch {
+      window.alert(
+        "The link couldn't be opened. Please check your connection and reload."
+      );
+      return;
+    }
+    // Out of the address, so a reload or a shared address doesn't bring it back
+    const done = () => {
+      const { pathname, search } = window.location;
+      window.history.replaceState(null, "", pathname + search);
+    };
+    handleLink.current(code, hash, done);
+  };
+
+  // Runs with the state as it is once the code has loaded
+  handleLink.current = (code, hash, done) => {
+    if (window.location.hash !== hash) return; // already handled
+    done();
+    const found = code.readLink(hash);
+    setBillsOpen(false);
+    setReceiptOpen(false);
+    if (!found) {
+      setLinkFailed(true);
+      setSaid("This link didn't work. Ask for a new one.");
+      return;
+    }
+    setLinkFailed(false);
+
+    const { id, key, bill } = found;
+    gridRef.current.api.stopEditing();
+    blankRow.settle(true);
+    const list = loadBills();
+    const entry =
+      list.find((other) => other.id === id) ||
+      list.find((other) => other.fromLink === key);
+    const isOpen = entry
+      ? entry.id === state.billId
+      : id === state.billId || key === state.fromLink;
+    // The line about a copy is read out unless there's none to show
+    const before = entry || (isOpen && state);
+    const hasNote = before
+      ? Boolean(before.fromLink) && !before.noteClosed
+      : true;
+    if (!isOpen) {
+      if (!mayLeave()) return;
+      if (entry) {
+        showBill(entry.id, asShown(entry));
+      } else {
+        const billId = newBillId();
+        const copy = { ...blankBill(), ...bill, fromLink: key };
+        setSaveFailed(!persist(billId, { ...state, ...copy }));
+        showBill(billId, copy);
+      }
+    }
+    setSaid(hasNote ? COPY_NOTE : "");
+  };
+
+  // A link the app was opened with, or one followed while it's open
+  useEffect(() => {
+    if (!state.loaded || !gridReady) return;
+    const follow = () => {
+      const { hash } = window.location;
+      if (hash.startsWith("#b=")) openLink(hash);
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.loaded, gridReady]);
 
   const updateOpenCell = () => {
     const api = gridRef.current?.api;
@@ -542,6 +659,14 @@ const Calculator = () => {
 
   const bill = calculateBill(state.rowData, state);
   const message = splitMessage(state);
+  // Loaded ahead, so that the link is ready at the tap
+  const hasMessage = Boolean(message);
+  useEffect(() => {
+    if (!hasMessage) return;
+    loadBillLink()
+      .then((code) => (linkCode.current = code))
+      .catch(() => {}); // the text goes without a link
+  }, [hasMessage]);
   const splitDivisor = evenSplitCount(
     state.people,
     toNumber(state.splitDivisor, 1)
@@ -571,6 +696,23 @@ const Calculator = () => {
           >
             {saveFailed ? "This bill can't be saved on this device." : ""}
           </p>
+          <p className="visually-hidden" role="status">
+            {said}
+          </p>
+          {linkFailed && (
+            <Notice onClose={() => setLinkFailed(false)}>
+              This link didn't work. Ask for a new one.
+            </Notice>
+          )}
+          {state.fromLink && !state.noteClosed && (
+            <Notice
+              onClose={() =>
+                setState((prevState) => ({ ...prevState, noteClosed: true }))
+              }
+            >
+              {COPY_NOTE}
+            </Notice>
+          )}
           <PeopleSection
             key={`people-${state.clearCount}`}
             people={state.people}
@@ -621,6 +763,7 @@ const Calculator = () => {
             >
               <AgGridReact
                 ref={gridRef}
+                onGridReady={() => setGridReady(true)}
                 rowData={state.rowData}
                 getRowId={getRowId}
                 columnDefs={columnDefs}
