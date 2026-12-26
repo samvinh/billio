@@ -31,6 +31,18 @@
   --ag-header-column-resize-handle-width: 6px;
 }
 
+.ag-theme-alpine .select-cell {
+  cursor: pointer;
+  padding-left: 13px;
+  padding-right: 13px;
+}
+
+@media screen and (max-width: 599px) {
+  .ag-theme-alpine {
+    --ag-cell-horizontal-padding: 10px;
+  }
+}
+
 .calculator-container {
   padding-bottom: 2em;
   position: relative;
@@ -121,4 +133,31 @@
     bottom: 20px;
     left: 10px;
   }
+}
+
+/* On phones, give the totals the space the Options column doesn't need */
+@media screen and (max-width: 599px) {
+  .options-results-container {
+    gap: 4px;
+  }
+
+  .options-container {
+    flex-shrink: 0;
+    width: 44%;
+    min-width: 128px;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .calculator-cost-breakdown {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0;
+  }
+}
+
+/* Keep wrapped totals lines right-aligned */
+.calculator-cost-breakdown {
+  text-align: right;
+  overflow-wrap: anywhere;
 }

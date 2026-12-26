@@ -16,7 +16,6 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
-import { format } from "date-fns";
 import { isMobile } from "react-device-detect";
 
 import "ag-grid-community/styles/ag-grid.css"; // Core grid CSS, always needed
@@ -25,7 +24,12 @@ import "./Calculator.css";
 
 import { ThemeProvider } from "@mui/material/styles";
 import theme from "../../themes/themes";
-import { defaultColDef, gridStyle, columnDefs } from "../../config/gridConfig";
+import {
+  defaultColDef,
+  getRowId,
+  gridStyle,
+  columnDefs,
+} from "../../config/gridConfig";
 import {
   handleAddItem,
   handleClearData,
@@ -39,165 +43,49 @@ import {
   calculateDiscount,
   calculateTax,
   calculateTotal,
-  calculateSplitAmount,
+  calculateSplitShares,
+  describeShare,
   calculatePercentageTip,
+  emptyBill,
+  parseNumberInput,
+  toNumber,
+  parseSavedRows,
 } from "../../utils/calculatorUtils";
-
-import pdfMake from "pdfmake/build/pdfmake";
-import pdfFonts from "pdfmake/build/vfs_fonts"; // or from the specific path you use
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
+import { buildBillPdf } from "../../utils/billPdf";
+import { loadPdfMake } from "../../utils/loadPdfMake";
+import { readItem, writeItem } from "../../utils/storage";
 
 const Calculator = () => {
-  const handleExportPDF = () => {
-    const {
-      subtotal,
-      discount,
-      tax,
-      tip,
-      total,
-      tipType,
-      rowData,
-      billName,
-      contributors,
-    } = state;
+  const exportingRef = useRef(false);
 
-    const now = new Date();
-    const formattedDate = format(now, "yyyy-MM-dd_HH-mm-ss");
-    const cleanBillName = billName.replace(/[<>:"/\\|?*]/g, "-");
-    const pdfFilename = `Bill_${cleanBillName}_${formattedDate}.pdf`;
-    const exportDate = format(now, "yyyy-MM-dd HH:mm:ss");
+  const handleExportPDF = async () => {
+    if (exportingRef.current) return; // ignore double taps
+    exportingRef.current = true;
 
-    const docDefinition = {
-      content: [
-        { text: "BILL SUMMARY", style: "header" },
-        { text: exportDate, alignment: "right", margin: [0, 0, 0, 10] },
+    // Build before waiting, so the PDF shows the bill as it was when tapped
+    const { pdfFilename, docDefinition } = buildBillPdf(state, new Date());
 
-        {
-          columns: [
-            {
-              text: [
-                { text: "From:\n", style: "subheader" },
-                `${cleanBillName}\n`,
-                "\n",
-                "\n",
-                "\n",
-              ],
-            },
-            {
-              text: [
-                { text: "To:\n", style: "subheader" },
-                `${contributors}`,
-                "\n",
-                "\n",
-                "\n",
-              ],
-              alignment: "right",
-            },
-          ],
-          margin: [0, 0, 0, 20],
-        },
-        {
-          canvas: [
-            { type: "line", x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1 },
-          ],
-        },
-        {
-          table: {
-            headerRows: 1,
-            widths: ["*", "auto", "auto", "auto"],
-            body: [
-              [
-                { text: "Item", style: "tableHeader" },
-                { text: "Unit Price", style: "tableHeader" },
-                { text: "Quantity", style: "tableHeader" },
-                { text: "Item Total", style: "tableHeader" },
-              ],
-              ...rowData.map((item) => {
-                const itemName = item.name
-                  ? item.name.toString()
-                  : "Unknown Item";
-                const unitPrice = !isNaN(item.price)
-                  ? `$${parseFloat(item.price).toFixed(2)}`
-                  : "$0.00";
-                const quantity = !isNaN(item.qty)
-                  ? parseFloat(item.qty).toFixed(0)
-                  : "0";
-                const itemTotal = !isNaN(item.price * item.qty)
-                  ? `$${(item.price * item.qty).toFixed(2)}`
-                  : "$0.00";
-                return [itemName, unitPrice, quantity, itemTotal];
-              }),
-            ],
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 10, 0, 20],
-        },
-        {
-          canvas: [
-            { type: "line", x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1 },
-          ],
-        },
-        {
-          columns: [
-            { width: "*", text: "" },
-            {
-              width: "auto",
-              table: {
-                body: [
-                  ["Subtotal", `$${subtotal.toFixed(2)}`],
-                  [
-                    "Discount",
-                    discount > 0
-                      ? `-$${discount.toFixed(2)}`
-                      : `$${discount.toFixed(2)}`,
-                  ],
-                  [
-                    "Discounted Subtotal",
-                    `$${(subtotal - discount).toFixed(2)}`,
-                  ],
-                  ["Tax", `$${tax.toFixed(2)}`],
-                  [
-                    "Tip",
-                    tipType === "percentage"
-                      ? `$${calculatePercentageTip(subtotal, tip).toFixed(
-                          2
-                        )} (${tip.toFixed(2)}%)`
-                      : `$${tip.toFixed(2)}`,
-                  ],
-                  [
-                    { text: "Total", bold: true },
-                    { text: `$${total.toFixed(2)}`, bold: true },
-                  ],
-                ],
-              },
-              layout: "noBorders",
-            },
-          ],
-          margin: [0, 10, 0, 0],
-        },
-      ],
-      styles: {
-        header: {
-          fontSize: 20,
-          bold: true,
-          margin: [0, 0, 0, 10],
-        },
-        subheader: {
-          fontSize: 12,
-          bold: true,
-          margin: [0, 5, 0, 5],
-        },
-        tableHeader: {
-          bold: true,
-          fontSize: 11,
-          color: "black",
-        },
-      },
-    };
-
-    pdfMake.createPdf(docDefinition).download(pdfFilename);
+    try {
+      let pdfMake;
+      try {
+        pdfMake = await loadPdfMake();
+      } catch {
+        window.alert(
+          "The PDF couldn't be created. Please check your connection and try again."
+        );
+        return;
+      }
+      pdfMake.createPdf(docDefinition).download(pdfFilename);
+    } finally {
+      exportingRef.current = false;
+    }
   };
+
+  // Load the PDF code shortly after startup so exporting is quick
+  useEffect(() => {
+    const timer = setTimeout(() => loadPdfMake().catch(() => {}), 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const [showHelpText, setShowHelpText] = useState(false);
 
@@ -205,22 +93,7 @@ const Calculator = () => {
     setShowHelpText((prev) => !prev);
   };
 
-  const [state, setState] = useState({
-    billName: "",
-    contributors: "",
-    options: false,
-    splitDivisor: 1,
-    splitAmount: 0,
-    discountPercentage: 0,
-    discount: 0,
-    taxPercentage: 0,
-    tax: 0,
-    tip: 0,
-    tipType: "absolute", // or 'percentage'
-    subtotal: 0,
-    total: 0,
-    rowData: [],
-  });
+  const [state, setState] = useState({ ...emptyBill, options: false });
 
   const gridRef = useRef();
 
@@ -235,13 +108,12 @@ const Calculator = () => {
 
     let tip = 0;
     if (state.tipType === "percentage") {
-      tip = subtotal * (state.tip / 100);
+      tip = calculatePercentageTip(subtotal, toNumber(state.tip));
     } else {
-      tip = state.tip;
+      tip = toNumber(state.tip);
     }
 
     const total = calculateTotal(subtotal, discount, tax, tip);
-    const splitAmount = calculateSplitAmount(total, state.splitDivisor);
 
     setState((prevState) => ({
       ...prevState,
@@ -250,34 +122,26 @@ const Calculator = () => {
       discount,
       tax,
       total,
-      splitAmount,
     }));
 
-    window.localStorage.setItem("rowData", JSON.stringify(rowData));
+    writeItem("rowData", JSON.stringify(rowData));
   }, [
     state.discountPercentage,
     state.taxPercentage,
     state.tip,
     state.tipType,
-    state.splitDivisor,
   ]);
 
   useEffect(() => {
-    const billName = window.localStorage.getItem("billName") || "";
-    const contributors = window.localStorage.getItem("contributors") || "";
-    const rowData = JSON.parse(window.localStorage.getItem("rowData") || "[]");
-    const discountPercentage = parseFloat(
-      window.localStorage.getItem("discountPercentage") || "0"
-    );
-    const taxPercentage = parseFloat(
-      window.localStorage.getItem("taxPercentage") || "0"
-    );
-    const tip = parseFloat(window.localStorage.getItem("tip") || "0");
-    const splitDivisor = parseInt(
-      window.localStorage.getItem("splitDivisor") || "1",
-      10
-    );
-    const tipType = window.localStorage.getItem("tipType") || "absolute";
+    const billName = readItem("billName") || "";
+    const contributors = readItem("contributors") || "";
+    const rowData = parseSavedRows(readItem("rowData"));
+    const discountPercentage = toNumber(readItem("discountPercentage"));
+    const taxPercentage = toNumber(readItem("taxPercentage"));
+    const tip = toNumber(readItem("tip"));
+    const splitDivisor = toNumber(readItem("splitDivisor"), 1);
+    const tipType =
+      readItem("tipType") === "percentage" ? "percentage" : "absolute";
 
     setState((prevState) => ({
       ...prevState,
@@ -293,17 +157,17 @@ const Calculator = () => {
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("billName", state.billName);
-    window.localStorage.setItem("contributors", state.contributors);
-    window.localStorage.setItem("rowData", JSON.stringify(state.rowData));
+    writeItem("billName", state.billName);
+    writeItem("contributors", state.contributors);
+    writeItem("rowData", JSON.stringify(state.rowData));
   }, [state.billName, state.contributors, state.rowData]);
 
   useEffect(() => {
-    window.localStorage.setItem("tipType", state.tipType);
-    window.localStorage.setItem("discountPercentage", state.discountPercentage);
-    window.localStorage.setItem("taxPercentage", state.taxPercentage);
-    window.localStorage.setItem("tip", state.tip);
-    window.localStorage.setItem("splitDivisor", state.splitDivisor);
+    writeItem("tipType", state.tipType);
+    writeItem("discountPercentage", state.discountPercentage);
+    writeItem("taxPercentage", state.taxPercentage);
+    writeItem("tip", state.tip);
+    writeItem("splitDivisor", state.splitDivisor);
 
     if (state.rowData.length > 0) {
       calculateAll();
@@ -330,41 +194,30 @@ const Calculator = () => {
   const handleTaxPercentageChange = (e) =>
     setState((prevState) => ({
       ...prevState,
-      taxPercentage: parseFloat(e.target.value),
+      taxPercentage: parseNumberInput(e.target.value),
     }));
 
   const handleDiscountPercentageChange = (e) =>
     setState((prevState) => ({
       ...prevState,
-      discountPercentage: parseFloat(e.target.value),
+      discountPercentage: parseNumberInput(e.target.value),
     }));
 
   const handleTipChange = (e) =>
     setState((prevState) => ({
       ...prevState,
-      tip: parseFloat(e.target.value),
+      tip: parseNumberInput(e.target.value),
     }));
 
   const handleSplitDivisorChange = (e) =>
     setState((prevState) => ({
       ...prevState,
-      splitDivisor: parseInt(e.target.value, 10),
+      splitDivisor: parseNumberInput(parseInt(e.target.value, 10)),
     }));
 
-  const addItem = handleAddItem(gridRef);
-  const clearData = handleClearData(gridRef, calculateAll, (newState) => {
-    setState((prevState) => ({
-      ...prevState,
-      billName: newState.billName,
-      contributors: newState.contributors,
-      discount: newState.discount,
-      discountPercentage: newState.discountPercentage,
-      tax: newState.tax,
-      taxPercentage: newState.taxPercentage,
-      tip: newState.tip,
-      splitDivisor: newState.splitDivisor,
-      splitAmount: newState.splitAmount,
-    }));
+  const addItem = handleAddItem(gridRef, calculateAll);
+  const clearData = handleClearData(gridRef, (newState) => {
+    setState((prevState) => ({ ...prevState, ...newState }));
   });
   const deselect = handleDeselectAll(gridRef);
 
@@ -374,12 +227,23 @@ const Calculator = () => {
     calculateAll();
   };
 
+  // Save the open cell before a tap on another one starts a new edit
+  const handleGridClick = (e) => {
+    if (!e.target.closest(".ag-cell-inline-editing")) {
+      gridRef.current?.api?.stopEditing();
+    }
+  };
+
   const singleClickEdit = isMobile;
 
+  const tip = toNumber(state.tip);
+  const splitDivisor = toNumber(state.splitDivisor, 1);
   const splitDivisorText =
-    state.splitDivisor > 1
-      ? `Split ${state.splitDivisor}-ways`
-      : `Split ${state.splitDivisor}-way`;
+    splitDivisor > 1
+      ? `Split ${splitDivisor}-ways`
+      : `Split ${splitDivisor}-way`;
+  const shares =
+    splitDivisor > 1 ? calculateSplitShares(state.total, splitDivisor) : [];
 
   return (
     <ThemeProvider theme={theme}>
@@ -436,19 +300,26 @@ const Calculator = () => {
             color="danger"
             startIcon={<DeleteIcon />}
             onClick={onRemoveSelected}
+            aria-label="Delete selected rows"
           >
-            Selected
+            Delete
           </Button>
         </div>
         <div className="flex-grow">
-          <div style={gridStyle} className="ag-theme-alpine">
+          <div
+            style={gridStyle}
+            className="ag-theme-alpine"
+            onClickCapture={handleGridClick}
+          >
             <AgGridReact
               ref={gridRef}
               rowData={state.rowData}
+              getRowId={getRowId}
               columnDefs={columnDefs}
               defaultColDef={defaultColDef}
               domLayout={"autoHeight"}
               rowSelection="multiple"
+              suppressRowClickSelection={true}
               animateRows={true}
               stopEditingWhenCellsLoseFocus={true}
               onCellEditingStopped={onCellEditingStopped}
@@ -458,7 +329,7 @@ const Calculator = () => {
         </div>
         <div className="bottom-button-group">
           <Button
-            sx={{ ml: "2em", mr: "2em", mt: "1em" }}
+            sx={{ mx: { xs: 0.5, sm: "2em" }, mt: "1em", whiteSpace: "nowrap" }}
             variant="standard"
             color="neutral"
             onClick={() => deselect()}
@@ -466,18 +337,21 @@ const Calculator = () => {
             Unselect All
           </Button>
           <Button
-            sx={{ ml: "2em", mr: "2em", mt: "1em" }}
+            sx={{ mx: { xs: 0.5, sm: "2em" }, mt: "1em", whiteSpace: "nowrap" }}
             variant="contained"
             color="primary"
             startIcon={<AddIcon />}
             onClick={() => addItem(undefined)}
           >
-            Row
+            Add row
           </Button>
         </div>
         <div className="options-results-container">
           <div className="options-container">
             <Button
+              color="neutral"
+              sx={{ minHeight: 44 }}
+              aria-expanded={state.options}
               onClick={handleToggleOptions}
               startIcon={<TuneIcon />}
               endIcon={state.options ? <ExpandLessIcon /> : <ExpandMoreIcon />}
@@ -559,7 +433,7 @@ const Calculator = () => {
                   value={state.splitDivisor}
                   type="number"
                   variant="standard"
-                  label="Split amount"
+                  label="People"
                   InputProps={{
                     endAdornment: (
                       <InputAdornment position="end">
@@ -594,23 +468,39 @@ const Calculator = () => {
               {state.tipType === "percentage" ? (
                 <Typography variant="body1">
                   Tip: $
-                  {calculatePercentageTip(state.subtotal, state.tip).toFixed(2)}{" "}
-                  ({state.tip.toFixed(2)}%)
+                  {calculatePercentageTip(state.subtotal, tip).toFixed(2)}{" "}
+                  ({tip.toFixed(2)}%)
                 </Typography>
               ) : (
                 <Typography variant="body1">
-                  Tip: ${state.tip.toFixed(2)}
+                  Tip: ${tip.toFixed(2)}
                 </Typography>
               )}
             </div>
             <Typography>Total: ${state.total.toFixed(2)}</Typography>
-            {state.splitDivisor > 1 && (
+            {shares.length === 1 && (
               <Typography>
-                Split {state.splitDivisor}-ways: ${state.splitAmount.toFixed(2)}
+                Split {splitDivisor}-ways: ${shares[0].amount.toFixed(2)}
               </Typography>
             )}
+            {shares.length > 1 && (
+              <>
+                <Typography>Split {splitDivisor}-ways:</Typography>
+                {shares.map((share) => (
+                  <Typography key={share.amount}>
+                    {describeShare(share)}
+                  </Typography>
+                ))}
+              </>
+            )}
             <div>
-              <IconButton color="primary" onClick={toggleHelpText}>
+              <IconButton
+                color="neutral"
+                sx={{ width: 44, height: 44 }}
+                aria-label="Tip help"
+                aria-expanded={showHelpText}
+                onClick={toggleHelpText}
+              >
                 <LightbulbIcon />
               </IconButton>
               {showHelpText && (

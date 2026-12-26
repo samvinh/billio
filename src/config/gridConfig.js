@@ -1,14 +1,38 @@
+import { DecimalCellEditor } from "./DecimalCellEditor";
+import { parseCellNumber } from "../utils/calculatorUtils";
+
 export const defaultColDef = { resizable: true };
+
+// Lets the grid keep its rows, and any open editor, when rowData is replaced
+export const getRowId = (params) => params.data.id;
 
 export const gridStyle = { height: "100%", width: "100%" };
 
+// Toggle the row from anywhere in the checkbox cell, so it's easy to tap
+const toggleRow = ({ node, event }) => {
+  if (event.target.closest(".ag-selection-checkbox")) return;
+  node.setSelected(!node.isSelected());
+};
+
+const numberColDef = {
+  flex: 1,
+  editable: true,
+  cellEditor: DecimalCellEditor,
+  valueParser: (params) => parseCellNumber(params.newValue),
+};
+
 export const columnDefs = [
   {
-    field: "qty",
-    flex: 1,
-    editable: true,
-    valueParser: (params) => Number(params.newValue),
+    colId: "select",
+    headerName: "",
+    checkboxSelection: true,
+    width: 44,
+    resizable: false,
+    sortable: false,
+    cellClass: "select-cell",
+    onCellClicked: toggleRow,
   },
+  { ...numberColDef, field: "qty", minWidth: 56 },
   {
     field: "name",
     flex: 3,
@@ -17,10 +41,5 @@ export const columnDefs = [
     autoHeight: true,
     resizable: true,
   },
-  {
-    field: "price",
-    flex: 1,
-    editable: true,
-    valueParser: (params) => Number(params.newValue),
-  },
+  { ...numberColDef, field: "price", minWidth: 96 },
 ];

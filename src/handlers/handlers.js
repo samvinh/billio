@@ -1,13 +1,19 @@
+import { createRowId, emptyBill } from "../utils/calculatorUtils";
+import { clearStorage } from "../utils/storage";
+
 // Handle adding an item to the grid
-export const handleAddItem = (gridRef) => () => {
+export const handleAddItem = (gridRef, calculateAll) => () => {
   gridRef.current.api.applyTransaction({
-    add: [{ qty: 1, price: 0 }],
+    add: [{ id: createRowId(), qty: 1, price: 0 }],
     addIndex: undefined,
   });
+
+  // Save the new row right away
+  calculateAll();
 };
 
 // Handle clearing all data
-export const handleClearData = (gridRef, calculateAll, setState) => () => {
+export const handleClearData = (gridRef, setState) => () => {
   const userConfirmed = window.confirm(
     "Are you sure you want to clear all data? This action cannot be undone."
   );
@@ -21,19 +27,8 @@ export const handleClearData = (gridRef, calculateAll, setState) => () => {
   gridRef.current.api.applyTransaction({
     remove: rowData,
   });
-  calculateAll();
-  localStorage.clear();
-  setState({
-    billName: "",
-    contributors: "",
-    discount: null,
-    discountPercentage: 0,
-    tax: 0,
-    taxPercentage: 0,
-    tip: 0,
-    splitDivisor: 1,
-    splitAmount: null,
-  });
+  clearStorage();
+  setState({ ...emptyBill, rowData: [] });
 };
 
 // Handle deselecting all rows in the grid
@@ -44,6 +39,12 @@ export const handleDeselectAll = (gridRef) => () => {
 // Handle removing selected rows from the grid
 export const handleRemoveSelected = (gridRef, calculateAll) => () => {
   const selectedData = gridRef.current.api.getSelectedRows();
+  const count = selectedData.length;
+  if (count === 0) return;
+
+  const rows = count === 1 ? "row" : "rows";
+  if (!window.confirm(`Delete ${count} selected ${rows}?`)) return;
+
   gridRef.current.api.applyTransaction({ remove: selectedData });
 
   // Recalculate totals
