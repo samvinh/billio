@@ -1,0 +1,55 @@
+/* The app sets the color variables, and it's gone when this shows, so the
+   fallbacks cover dark mode too */
+.crash {
+  --crash-page: var(--page, #eef2f0);
+  --crash-surface: var(--surface, #ffffff);
+  --crash-ink: var(--ink, #12201a);
+  --crash-edge: var(--edge, #7d8a83);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(--crash-page);
+  color: var(--crash-ink);
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  .crash {
+    --crash-page: var(--page, #0b120f);
+    --crash-surface: var(--surface, #1a2823);
+    --crash-ink: var(--ink, #f2f7f5);
+    --crash-edge: var(--edge, #7f998e);
+  }
+}
+
+.crash h1 {
+  font-size: 1.5rem;
+}
+
+/* Focused only so that it's read out */
+.crash h1:focus {
+  outline: none;
+}
+
+.crash button {
+  width: 100%;
+  max-width: 320px;
+  min-height: 48px;
+  border: 1.5px solid var(--crash-edge);
+  border-radius: 24px;
+  background: var(--crash-surface);
+  color: var(--crash-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crash .crash-reload {
+  border-color: var(--teal, #2ed2bd);
+  background: var(--teal, #2ed2bd);
+  color: var(--on-teal, #12201a);
+}

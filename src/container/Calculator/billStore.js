@@ -11,7 +11,7 @@ import {
   upsertBill,
 } from "../../utils/savedBills";
 import { joinNames } from "../../utils/people";
-import { readItem, writeItem } from "../../utils/storage";
+import { clearStorage, readItem, writeItem } from "../../utils/storage";
 import { parseSavedTax } from "../../utils/tax";
 
 // A short mark of what the keys hold, to tell if something else wrote them
@@ -91,4 +91,27 @@ export const loadOpenBill = () => {
   const { savedTaxRates } = parseSavedTax(readItem);
   const showItemCosts = readItem("showItemCosts") === "true";
   return { id, bill: { ...bill, savedTaxRates, showItemCosts }, ok: first.ok };
+};
+
+// For the crash screen: keep the open bill in the list and make the next load
+// blank. False when it couldn't be saved and the person chose to keep it.
+export const startNewBill = () => {
+  let saved = false;
+  try {
+    const { id, bill } = loadOpenBill();
+    saved = persist(id, bill) || isBlank(bill);
+  } catch {
+    // It can't even be read, so it may not be in the list
+  }
+  if (
+    !saved &&
+    !window.confirm(
+      "This bill isn't saved on this device. Start a new one anyway? You'll lose it."
+    )
+  ) {
+    return false;
+  }
+  clearStorage();
+  writeItem("currentBillId", newBillId());
+  return true;
 };
