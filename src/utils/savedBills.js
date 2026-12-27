@@ -37,7 +37,7 @@ const withUniqueIds = (rows) => {
 
 // A bill's own fields, read as strictly as the calculator reads them at load.
 // Preferences are left out.
-export const readBill = (source) => {
+const toBill = (source) => {
   const read = (key) =>
     source[key] === undefined ? null : String(source[key]);
   const { savedTaxRates, ...tax } = parseSavedTax(read);
@@ -64,7 +64,7 @@ export const readBill = (source) => {
 
 // Nothing entered. A tax rate alone doesn't count, as one stays after Clear All.
 export const isBlank = (bill) => {
-  const b = readBill(bill);
+  const b = toBill(bill);
   return (
     !b.billName.trim() &&
     b.people.length === 0 &&
@@ -89,21 +89,13 @@ const fingerprint = (value) =>
   );
 
 // Add or replace. A blank bill changes nothing, so it can't wipe a saved one,
-// and an unchanged bill keeps its date. extra is kept beside the bill: fromLink
-// and noteClosed, for a copy made from a link.
-export const upsertBill = (list, id, bill, now = Date.now(), extra = {}) => {
+// and an unchanged bill keeps its date.
+export const upsertBill = (list, id, bill, now = Date.now()) => {
   if (!isId(id) || isBlank(bill)) return list;
-  const next = readBill(bill);
+  const next = toBill(bill);
   const old = list.find((entry) => entry.id === id);
-  if (old && fingerprint(old.bill) === fingerprint(next)) {
-    const same = Object.keys(extra).every((key) => old[key] === extra[key]);
-    return same
-      ? list
-      : list.map((other) => (other === old ? { ...old, ...extra } : other));
-  }
+  if (old && fingerprint(old.bill) === fingerprint(next)) return list;
   const entry = {
-    ...old,
-    ...extra,
     id,
     createdAt: old ? old.createdAt : now,
     updatedAt: now,
@@ -163,8 +155,9 @@ const readStored = () => {
   const others = [];
   const ids = new Set();
   saved.forEach((entry) => {
-    const { id, createdAt, updatedAt, bill, fromLink, noteClosed } =
-      isPlainObject(entry) ? entry : {};
+    const { id, createdAt, updatedAt, bill } = isPlainObject(entry)
+      ? entry
+      : {};
     if (!isId(id) || ids.has(id) || !isPlainObject(bill)) {
       others.push(entry);
       return;
@@ -176,11 +169,7 @@ const readStored = () => {
         id,
         createdAt: time(createdAt, updatedAt),
         updatedAt: time(updatedAt, createdAt),
-        bill: readBill(bill),
-        ...(isId(fromLink) && {
-          fromLink,
-          noteClosed: noteClosed === true,
-        }),
+        bill: toBill(bill),
       });
       ids.add(id);
     } catch {
@@ -228,7 +217,7 @@ export const readCurrentBill = (read = readItem) => {
       read(key) ?? undefined,
     ])
   );
-  return readBill({
+  return toBill({
     ...saved,
     rowData: json("rowData"),
     people:

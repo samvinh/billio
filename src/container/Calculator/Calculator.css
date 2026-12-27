@@ -101,22 +101,6 @@
   font-weight: 500;
 }
 
-.notice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 6px 16px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.notice p {
-  flex: 1;
-  margin: 4px 0;
-  line-height: 1.4;
-}
-
 .text-split {
   margin-top: 12px;
 }

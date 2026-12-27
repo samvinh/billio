@@ -51,24 +51,13 @@ export const persist = (id, state) => {
   writeItem("copyStamp", copied ? stamp(readCurrentBill()) : "");
   writeItem("currentBillId", id);
 
-  const { fromLink, noteClosed } = state;
-  const extra = fromLink ? { fromLink, noteClosed: Boolean(noteClosed) } : {};
   const { ok } = updateBills((list) => {
-    if (!isBlank(state)) {
-      return upsertBill(list, id, state, Date.now(), extra);
-    }
+    if (!isBlank(state)) return upsertBill(list, id, state);
     // Emptied, so it isn't kept
     return list.some((entry) => entry.id === id) ? removeBill(list, id) : list;
   });
   return ok;
 };
-
-// A saved bill as the calculator shows it
-export const asShown = (entry) => ({
-  ...entry?.bill,
-  fromLink: entry?.fromLink || "",
-  noteClosed: Boolean(entry?.noteClosed),
-});
 
 // The bill that was open: { id, bill, ok }. The first time, the bill from before
 // there was a list becomes the first one in it.
@@ -101,10 +90,5 @@ export const loadOpenBill = () => {
 
   const { savedTaxRates } = parseSavedTax(readItem);
   const showItemCosts = readItem("showItemCosts") === "true";
-  const { fromLink, noteClosed } = asShown(bills.find((o) => o.id === id));
-  return {
-    id,
-    bill: { ...bill, savedTaxRates, showItemCosts, fromLink, noteClosed },
-    ok: first.ok,
-  };
+  return { id, bill: { ...bill, savedTaxRates, showItemCosts }, ok: first.ok };
 };
