@@ -31,7 +31,7 @@ React 18 with Material UI, AG Grid for the item list and pdfmake for the PDF, bu
 - **Light and dark.** Billio follows your device's setting. PDFs are always light.
 - **Private.** Bills stay in your browser, and photos are read and PDFs made on your device. A bill only leaves your device when you share it.
 - **No extras in the code.** I haven't added ads, analytics or web fonts to the code.
-- **Tested.** Jest and React Testing Library check the math and the screens. GitHub runs the tests on every pull request.
+- **Tested.** Jest and React Testing Library check the math and the screens.
 
 ## Run it locally
 
