@@ -368,7 +368,7 @@
   accent-color: var(--focus);
 }
 
-/* The browser's own unticked box is a grey block on the dark sheet */
+/* The browser's own unticked box is a gray block on the dark sheet */
 @media (prefers-color-scheme: dark) {
   .replace input:not(:checked) {
     -webkit-appearance: none;

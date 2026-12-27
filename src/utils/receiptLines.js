@@ -69,7 +69,7 @@ const NOISE = [
   /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?\s?\d{1,2}\b/i,
   /\d{1,2}\s?:\s?\d{2}/, // times
   /\(?\d{3}\)?[\s.-]\d{3}[\s.-]?\d{3,4}|\d{2}-\d{4}\b/, // phones
-  /\b[A-Za-z]{2}[.,]?\s+\d{5}\b|^\d{5}(-\d{4})?$/, // postcodes
+  /\b[A-Za-z]{2}[.,]?\s+\d{5}\b|^\d{5}(-\d{4})?$/, // ZIP codes
   /^\d+\s.*\b(st|street|ave|avenue|road|rd|blvd|drive|dr|lane|ln|way|hwy|highway|court|pkwy)\b/i,
   /\b(street|avenue|blvd|highway|boulevard)\b|^[A-Za-z .]+,\s*[A-Z]{2}\.?$/,
   /^\d{3,5}\s+[NSEW]\.?\s|\b(st|rd|ave)\.?$/i,

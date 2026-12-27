@@ -146,8 +146,8 @@ const bestReading = (tokens) => {
   return { answer: guess && { ...guess, guessed: true }, values, facts };
 };
 
-// With nothing adding up, take what is labelled
-const labelled = (tokens, values) => {
+// With nothing adding up, take what is labeled
+const labeled = (tokens, values) => {
   const after = (kind) => {
     const inline = values.find((v) => v.hint === kind);
     if (inline) return inline;
@@ -266,7 +266,7 @@ export const parseReceipt = (text) => {
   const tokens = tokenize(lines.slice(0, MAX_LINES));
   const found = bestReading(tokens);
   const { values, facts } = found;
-  const answer = found.answer || { ...labelled(tokens, values), guessed: true };
+  const answer = found.answer || { ...labeled(tokens, values), guessed: true };
   const { subtotal, total, charges = [], fix, after } = answer;
 
   // Item prices: the ones before the totals, and every price on a name's line

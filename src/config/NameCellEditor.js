@@ -1,6 +1,6 @@
 import { TextCellEditor } from "ag-grid-community";
 
-// Item names: the keyboard says Next, and capitalises each word
+// Item names: the keyboard says Next, and capitalizes each word
 export class NameCellEditor extends TextCellEditor {
   init(params) {
     super.init(params);

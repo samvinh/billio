@@ -1,6 +1,6 @@
 import { createTheme } from "@mui/material/styles";
 
-// Every colour of the app, named by its role. Stylesheets use them as CSS
+// Every color of the app, named by its role. Stylesheets use them as CSS
 // variables. The PDF has its own, and is always light.
 export const colors = {
   ink: "#12201a",
