@@ -18,7 +18,7 @@ Add what you bought, then tax, tip, fees and any discount.
 - **Tax:** type a percent or the exact amount, or estimate it from a US state.
 - **Fees:** add a fee in dollars, split along with the bill.
 - **Saved bills:** open, copy or delete past bills. They stay in that browser, and Safari can clear them if you don't visit for a while.
-- **Text the split:** send what each person owes, with a link to their own editable copy.
+- **Text the split:** send everyone a message with what each person owes.
 - **PDF:** share or download a summary with the full details after it.
 
 State rates are averages of state and local sales tax as of July 2026, so the tax where you are can differ. A total that uses one is marked as estimated.
@@ -28,7 +28,7 @@ State rates are averages of state and local sales tax as of July 2026, so the ta
 React 18 with Material UI, AG Grid for the item list and pdfmake for the PDF, built with Create React App. Receipt photos are read with PaddleOCR models running on ONNX Runtime Web. Those files are in `public/reader/`, with credits in [NOTICE.txt](public/reader/NOTICE.txt).
 
 - **Phone first.** The layout and controls are designed around a small screen and a thumb.
-- **Private.** Bills stay in your browser, and photos are read and PDFs made on your device. A shared link holds the whole bill, so anyone with the link can read it.
+- **Private.** Bills stay in your browser, and photos are read and PDFs made on your device. A bill only leaves your device when you share it.
 - **No extras in the code.** I haven't added ads, analytics or web fonts to the code.
 - **Tested.** Jest and React Testing Library check the math and the screens.
 
