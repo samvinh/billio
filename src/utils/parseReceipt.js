@@ -2,6 +2,7 @@
 // parseReceipt(text) gives { items: [{ name, qty, total }], fees: [{ name,
 // amount }], discount, tax, tip, subtotal, total, problems: [] }. Surcharges and
 // delivery fees are fees; a service charge or gratuity is in tip.
+import { MAX_RECEIPT_CENTS, sum } from "./money";
 import { isConfirmed } from "./receiptChecks";
 import { tokenize } from "./receiptLines";
 import { chooseNames, itemArea, pair } from "./receiptNames";
@@ -19,9 +20,8 @@ export const PROBLEMS = [
 const MAX_LINES = 600;
 const MAX_LINE_LENGTH = 120;
 const MAX_LENGTH = MAX_LINES * MAX_LINE_LENGTH;
-const MAX_CENTS = 100000000;
+const CHARGE_KINDS = ["tax", "tip", "fee"];
 
-const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
 const dollars = (cents) => (cents === null ? null : cents / 100);
 
 const readLines = (text) =>
@@ -35,7 +35,7 @@ const readLines = (text) =>
 // nothing absurd
 const moneyIn = (tokens) => {
   const all = tokens.filter(
-    (t) => t.type === "money" && t.cents && Math.abs(t.cents) <= MAX_CENTS
+    (t) => t.type === "money" && t.cents && Math.abs(t.cents) <= MAX_RECEIPT_CENTS
   );
   if (!tokens.some((t) => t.kind === "discount")) return all;
   // "Discount Total" says the coupons over again
@@ -71,7 +71,7 @@ const restatedTips = (tokens, values) => {
 const chargeLabels = (labels) =>
   labels
     .slice(labels.findIndex((l) => l.kind === "subtotal") + 1)
-    .filter((l) => ["tax", "tip", "fee"].includes(l.kind));
+    .filter((l) => CHARGE_KINDS.includes(l.kind));
 
 const factsAbout = (tokens, values) => {
   const all = tokens.filter((t) => t.type === "label");
@@ -185,7 +185,7 @@ const sortCharges = (charges, labels, tokens, { subtotal, total }) => {
   [...charges, ...zeros]
     .sort((a, b) => a.at - b.at)
     .forEach((charge, i) => {
-      const hint = ["tax", "tip", "fee"].includes(charge.hint) && charge.hint;
+      const hint = CHARGE_KINDS.includes(charge.hint) && charge.hint;
       const word = words[i];
       const kind = hint || word?.kind || "tax";
       if (!charge.cents) return;

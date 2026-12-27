@@ -1,7 +1,6 @@
 // Whether the sums really back up a reading. A doubt here becomes
 // "sums-dont-match".
-
-const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
+import { sum } from "./money";
 
 // Cash taken for the total: a "tax" printed below it is really the change, or
 // the real total and the change, both unused by the sums, add up to it

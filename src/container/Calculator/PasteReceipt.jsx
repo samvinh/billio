@@ -3,9 +3,6 @@ import { flushSync } from "react-dom";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ClearIcon from "@mui/icons-material/Clear";
-import InfoIcon from "@mui/icons-material/InfoOutlined";
 import WarningIcon from "@mui/icons-material/Warning";
 import { parseReceipt } from "../../utils/parseReceipt";
 import {
@@ -16,11 +13,12 @@ import {
   readDraft,
 } from "../../utils/receiptReview";
 import { formatMoney } from "../../utils/money";
-import { isTaxEstimated } from "../../utils/tax";
-import { formatPercent } from "./percent";
 import { useFitViewport } from "./useFitViewport";
 import { usePhotoRead } from "./usePhotoRead";
 import PhotoScreen from "./PhotoScreen";
+import ReceiptExtra from "./ReceiptExtra";
+import ReceiptLine, { isReturn } from "./ReceiptLine";
+import SumCheck from "./SumCheck";
 import "./PasteReceipt.css";
 
 // Name, label, and what its add button says
@@ -47,202 +45,6 @@ const leadLine = (problems) => {
   }
   const code = Object.keys(DOUBTS).find((known) => problems.includes(known));
   return DOUBTS[code] || "Check this against your receipt.";
-};
-
-// Tapping a box selects what's in it, so typing replaces it. The click that
-// follows would drop the selection, so it is made again then.
-const selectOnTap = {
-  onFocus: (e) => {
-    e.target.select();
-    e.target.dataset.fresh = "true";
-  },
-  onClick: (e) => {
-    if (e.target.dataset.fresh) e.target.select();
-    delete e.target.dataset.fresh;
-  },
-};
-
-// Return, but not while choosing a word
-const isReturn = (e) =>
-  e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229;
-
-// The bill's own tax, tip or discount, in a few words
-const describe = (name, bill) => {
-  if (name === "discount") {
-    return formatPercent(Math.min(Number(bill.discountPercentage), 100));
-  }
-  if (name === "fees") return formatMoney(Number(bill.fees));
-  if (name === "tip") {
-    return bill.tipType === "percentage"
-      ? formatPercent(bill.tip)
-      : formatMoney(Number(bill.tip));
-  }
-  if (bill.taxType === "absolute") return formatMoney(Number(bill.taxAmount));
-  return `${formatPercent(bill.taxPercentage)}${
-    isTaxEstimated(bill) ? " estimated" : ""
-  }`;
-};
-
-const Amount = ({ cents }) => <strong>{formatMoney(cents / 100)}</strong>;
-
-// How the lines, tax, tip and discount compare with the receipt's total. It
-// helps while correcting, and never says that all is right.
-const SumCheck = ({ draft, values }) => {
-  const { sumCents } = values;
-  const difference = draft.total === null ? null : sumCents - draft.total;
-  const itemCents = values.lines.reduce((sum, line) => sum + line.cents, 0);
-  // A check mark only when the reader had no doubts either
-  const ticked = difference === 0 && draft.problems.length === 0;
-  const Icon = ticked ? CheckCircleIcon : InfoIcon;
-
-  return (
-    <div className="sum-check" role="status">
-      <Icon
-        aria-hidden="true"
-        fontSize="small"
-        className={ticked ? "is-ticked" : undefined}
-      />
-      <div>
-        {difference === null && (
-          <p>
-            No total was found on the receipt. This comes to{" "}
-            <Amount cents={sumCents} />.
-          </p>
-        )}
-        {difference === 0 && (
-          <p>
-            Matches the receipt's total: <Amount cents={sumCents} />
-          </p>
-        )}
-        {Boolean(difference) && (
-          <>
-            <p>
-              Items come to <Amount cents={sumCents} />, but the receipt says{" "}
-              <Amount cents={draft.total} />
-            </p>
-            <p className="sum-detail">
-              {formatMoney(Math.abs(difference) / 100)}{" "}
-              {difference > 0 ? "more" : "less"} than the receipt
-              {(values.tax || values.tip || values.discount || values.fees) &&
-                `, counting tax, ${
-                  values.fees ? "fees, " : ""
-                }tip and discount`}
-              .
-            </p>
-          </>
-        )}
-        {/* Helps to find which part is off */}
-        {difference !== 0 &&
-          draft.subtotal !== null &&
-          // Some receipts count their fees in the subtotal
-          draft.subtotal !== itemCents &&
-          draft.subtotal !== itemCents + (values.fees || 0) && (
-            <p className="sum-detail is-hint">
-              The lines add to {formatMoney(itemCents / 100)}; the receipt's
-              subtotal is {formatMoney(draft.subtotal / 100)}.
-            </p>
-          )}
-      </div>
-    </div>
-  );
-};
-
-// One line of the receipt
-const Line = ({
-  item,
-  number,
-  errors,
-  noPrice,
-  noName,
-  onChange,
-  onRemove,
-  onReturn,
-  onTotalFocus,
-  last,
-}) => {
-  const label = `Item ${number}`;
-  const qtyError = errors[`${item.key}.qty`];
-  const totalError = errors[`${item.key}.total`];
-  const nameNote = noName ? `receipt-noname-${item.key}` : undefined;
-  const priceNote = noPrice ? `receipt-noprice-${item.key}` : undefined;
-  const box = (field, name, props) => (
-    <input
-      className={`text-box line-${field}`}
-      aria-label={`${label} ${name}`}
-      value={item[field]}
-      autoComplete="off"
-      enterKeyHint="next"
-      onChange={(e) => onChange({ [field]: e.target.value })}
-      onKeyDown={onReturn}
-      {...selectOnTap}
-      {...props}
-    />
-  );
-
-  return (
-    <li className="receipt-line">
-      {box("qty", "quantity", {
-        inputMode: "numeric",
-        "aria-invalid": Boolean(qtyError),
-      })}
-      {/* Wraps like the names in the list; the span's copy sets the height */}
-      <span className="line-name" data-value={item.name}>
-        <textarea
-          className="text-box"
-          aria-label={`${label} name`}
-          aria-invalid={noName}
-          aria-describedby={nameNote}
-          rows={1}
-          value={item.name}
-          placeholder="Item name"
-          autoCapitalize="words"
-          autoComplete="off"
-          enterKeyHint="next"
-          onChange={(e) =>
-            onChange({ name: e.target.value.replace(/\n/g, " ") })
-          }
-          onKeyDown={onReturn}
-          {...selectOnTap}
-        />
-      </span>
-      {box("total", "total", {
-        inputMode: "decimal",
-        placeholder: "0.00",
-        "aria-invalid": Boolean(totalError) || noPrice,
-        "aria-describedby": priceNote,
-        enterKeyHint: last ? "done" : "next",
-        onFocus: (e) => {
-          selectOnTap.onFocus(e);
-          onTotalFocus(true);
-        },
-        onBlur: () => onTotalFocus(false),
-      })}
-      <button
-        type="button"
-        className="line-remove"
-        aria-label={`Remove item ${number}${item.name ? `, ${item.name}` : ""}`}
-        onClick={onRemove}
-      >
-        <ClearIcon fontSize="small" />
-      </button>
-      {noName && (
-        <p id={nameNote} className="field-error is-name">
-          Name missing
-        </p>
-      )}
-      {noPrice && (
-        <p id={priceNote} className="field-error is-price">
-          Price missing
-        </p>
-      )}
-      {(qtyError || totalError) && (
-        <p className="field-error">
-          {qtyError && "Quantity: a whole number from 1. "}
-          {totalError && "Total: an amount like 12.50."}
-        </p>
-      )}
-    </li>
-  );
 };
 
 // Paste a receipt's text or scan a photo of it, check what was read, then add it
@@ -472,7 +274,7 @@ const PasteReceipt = ({
   );
   const lines = reviewing
     ? draft.items.map((item, index) => (
-        <Line
+        <ReceiptLine
           key={item.key}
           item={item}
           number={index + 1}
@@ -596,84 +398,25 @@ const PasteReceipt = ({
           </Button>
 
           <div className="receipt-extras">
-            {EXTRAS.map(([name, label, added]) =>
-              draft[name] === null ? (
-                <div className="extra" key={name}>
-                  <Button
-                    className="extra-button add-extra"
-                    onClick={() => addExtra(name)}
-                  >
-                    + Add {added}
-                  </Button>
-                </div>
-              ) : (
-                <div className="extra" key={name}>
-                  <div className="extra-line">
-                    <label htmlFor={`receipt-${name}`}>{label}</label>
-                    <span aria-hidden="true">
-                      {name === "discount" ? "−$" : "$"}
-                    </span>
-                    <input
-                      id={`receipt-${name}`}
-                      className="text-box"
-                      value={draft[name]}
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      autoComplete="off"
-                      enterKeyHint="done"
-                      {...selectOnTap}
-                      onKeyDown={(e) => {
-                        if (isReturn(e)) e.target.blur();
-                      }}
-                      aria-invalid={Boolean(values.errors[name])}
-                      onChange={(e) => setExtra(name, e.target.value)}
-                    />
-                    <Button
-                      className="extra-button"
-                      aria-label={`Remove ${label.toLowerCase()}`}
-                      onClick={() => setExtra(name, null)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                  {values.errors[name] && (
-                    <p className="field-error">Enter an amount, 0 or more.</p>
-                  )}
-                  {name === "fees" && draft.feeNames.length > 0 && (
-                    <p className="note fee-names">
-                      {draft.feeNames.join(", ")}
-                    </p>
-                  )}
-                  {has[name] && values[name] !== null && (
-                    <div className="replace">
-                      <p className="note">
-                        {keep[name]
-                          ? `Your bill's ${name} (${describe(name, bill)}) ${
-                              name === "fees"
-                                ? "stay. These aren't"
-                                : "stays. This one isn't"
-                            } added.`
-                          : `Replaces your bill's ${name} (${describe(
-                              name,
-                              bill
-                            )}).`}
-                      </p>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(keep[name])}
-                          onChange={(e) => {
-                            const { checked } = e.target;
-                            setKeep((prev) => ({ ...prev, [name]: checked }));
-                          }}
-                        />
-                        Keep my bill's {name}
-                      </label>
-                    </div>
-                  )}
-                </div>
-              )
-            )}
+            {EXTRAS.map(([name, label, added]) => (
+              <ReceiptExtra
+                key={name}
+                name={name}
+                label={label}
+                added={added}
+                value={draft[name]}
+                error={values.errors[name]}
+                feeNames={draft.feeNames}
+                bill={bill}
+                canReplace={has[name] && values[name] !== null}
+                kept={keep[name]}
+                onAdd={() => addExtra(name)}
+                onChange={(value) => setExtra(name, value)}
+                onKeep={(checked) =>
+                  setKeep((prev) => ({ ...prev, [name]: checked }))
+                }
+              />
+            ))}
           </div>
 
           {plan.discountLine && (

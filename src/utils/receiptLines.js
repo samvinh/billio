@@ -1,5 +1,6 @@
 // Sorts each line of a receipt: an amount, a totals label, a name, a modifier,
 // a "2 @ 3.10" line, or noise.
+import { nearestCents } from "./money";
 import { readAmount, splitPriced } from "./receiptMoney";
 
 // Fewest letters to add, drop or change to turn a into b
@@ -27,7 +28,7 @@ const TIP =
 const CATEGORY = /\b(food|alcohol|beverage|liquor|drinks?|wine|beer|bar)\s+total/;
 
 // What a totals label is for, or "" when the line isn't one
-export const labelKind = (line) => {
+const labelKind = (line) => {
   const text = line.toLowerCase();
   const only = letters(line);
   // "VAT 12B 3456" is a number, "Gst 2" is two guests
@@ -123,7 +124,7 @@ const CODE_SPECK = /(\d{8,14}(?:\s[a-z0])?)\s?[:;.,|'"`’!]+$/i;
 const UNIT_IN_NAME = /^(.*[a-z].*?)\s*[@€]\s?[$£]?\s?\d+[.,]\d{2}$/i;
 
 // The count at the front or in brackets, and the name without it
-export const readName = (line) => {
+const readName = (line) => {
   // An item code ahead of the count, as in "A12 4 Gyoza"
   let name = line
     .replace(/^[*«»"'•·>~_|]+\s*/, "")
@@ -167,7 +168,7 @@ export const readName = (line) => {
 };
 
 // "no": never has a price. "maybe": may have one, added to the item above.
-export const modifierKind = (name) => {
+const modifierKind = (name) => {
   // "$Sauce" is a choice made, not something bought
   if (/^\$\s?[a-z]/i.test(name)) return "no";
   if (/^(no|hold|and|&|w\/o)\b|^&|^\+\s?[$£€]?\d/i.test(name)) return "no";
@@ -182,10 +183,13 @@ export const modifierKind = (name) => {
 const UNIT = /^(\d{1,2})\s?[@×x]\s?[$£€]?\s?(\d+[.,]\d{2})$|^(\d{1,2})\s[@086]\s[$£€]?(\d+[.,]\d{2})$/;
 const SPLIT_UNIT = /^(\d{1,2})\s?[@0]$/;
 
+// "3,10" or "3.10" in cents
+const priceCents = (price) => nearestCents(Number(price.replace(",", ".")));
+
 const unitToken = (qty, price) => ({
   type: "unit",
   qty: Number(qty),
-  cents: Math.round(Number(price.replace(",", ".")) * 100),
+  cents: priceCents(price),
 });
 
 const noise = { type: "noise" };
@@ -337,7 +341,7 @@ const readUnits = (lines) => {
     if (!match) return null;
     const [, own, name, mark, price] = match;
     const qty = Number(own || (counted && above));
-    const each = Math.round(Number(price.replace(",", ".")) * 100);
+    const each = priceCents(price);
     const proven = qty > 1 && amounts.has(qty * each);
     return { qty, name, mark, price, proven, above: !own };
   };

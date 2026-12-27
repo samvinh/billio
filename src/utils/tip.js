@@ -1,6 +1,11 @@
 // The tip as a percentage or in dollars. Every function returns new values and
 // changes nothing.
-import { calculateBill, isValidAmount, toNumber } from "./calculatorUtils";
+import {
+  calculateBill,
+  isValidAmount,
+  toNumber,
+  trimFloat,
+} from "./calculatorUtils";
 
 export const TIP_PRESETS = [15, 18, 20];
 
@@ -20,8 +25,7 @@ export const changeTipType = (bill, tipType) => {
   if (toNumber(bill.tip) === 0) return { ...bill, tipType };
   const { subtotal, tip } = calculateBill(bill.rowData, bill);
   if (tipType === "absolute") return { ...bill, tipType, tip };
-  // Trimmed first, to drop float error
-  const hundredths = Number(((tip * 10000) / subtotal).toPrecision(15));
+  const hundredths = trimFloat((tip * 10000) / subtotal);
   return { ...bill, tipType, tip: Math.round(hundredths) / 100 };
 };
 

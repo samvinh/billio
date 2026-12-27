@@ -1,4 +1,4 @@
-// src/utils/calculatorUtils.js
+import { nearestCents } from "./money";
 
 // State for a bill with nothing entered
 export const emptyBill = {
@@ -26,15 +26,16 @@ export const toNumber = (value, fallback = 0) => {
 // Parse a number field, keeping it empty while the user is retyping a value
 export const parseNumberInput = (value) => toNumber(value, "");
 
-// Parse a number typed into the table. Some phone number pads only offer a
-// comma for decimals, so "12,5" is 12.5, while "1,200" is still 1200.
-export const parseCellNumber = (value) => {
-  const text = String(value ?? "").trim();
-  const normalized = /^-?\d*,\d{1,2}$/.test(text)
+// Some phone number pads only offer a comma for decimals, so "12,5" is 12.5.
+// Any other comma that matches thousands is dropped, so "1,200" is still 1200.
+export const readCommas = (text, thousands) =>
+  /^-?\d*,\d{1,2}$/.test(text)
     ? text.replace(",", ".")
-    : text.replace(/,/g, "");
-  return toNumber(normalized);
-};
+    : text.replace(thousands, "");
+
+// Parse a number typed into the table
+export const parseCellNumber = (value) =>
+  toNumber(readCommas(String(value ?? "").trim(), /,/g));
 
 let rowIdCount = 0;
 
@@ -45,8 +46,17 @@ export const createRowId = () => `${Date.now()}-${rowIdCount++}`;
 export const withRowIds = (rowData) =>
   rowData.map((row) => (row.id ? row : { ...row, id: createRowId() }));
 
-const isPlainObject = (value) =>
+export const isPlainObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Saved text back as a value, or undefined when it can't be read
+export const parseJson = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 // Drop a sharedBy that isn't a list of person IDs
 const withValidSharedBy = (row) => {
@@ -58,12 +68,7 @@ const withValidSharedBy = (row) => {
 
 // Turn the saved rows string into usable rows, dropping anything broken
 export const parseSavedRows = (text) => {
-  let rows;
-  try {
-    rows = JSON.parse(text);
-  } catch {
-    return [];
-  }
+  const rows = parseJson(text);
   return Array.isArray(rows)
     ? withRowIds(rows.filter(isPlainObject).map(withValidSharedBy))
     : [];
@@ -75,12 +80,13 @@ export const getRowData = (api) => {
   return rowData;
 };
 
-// Round dollars to whole cents, halves away from zero. Trimming to 15 digits
-// first drops float error, so 1.005 is 101 cents and not 100.
+// Trimming to 15 digits drops float error
+export const trimFloat = (number) => Number(number.toPrecision(15));
+
+// Round dollars to whole cents, halves away from zero. Trimming first means
+// 1.005 is 101 cents and not 100.
 const toCents = (dollars) => {
-  const cents = Math.round(
-    Number((Math.abs(dollars) * 100).toPrecision(15))
-  );
+  const cents = Math.round(trimFloat(Math.abs(dollars) * 100));
   return dollars < 0 && cents ? -cents : cents; // never -0
 };
 
@@ -132,7 +138,7 @@ export const calculateSplitShares = (total, splitDivisor) => {
   if (!Number.isInteger(splitDivisor) || splitDivisor < 1) return [];
   if (!Number.isFinite(total)) return [];
 
-  const cents = Math.round(Math.abs(total) * 100);
+  const cents = nearestCents(Math.abs(total));
   const sign = total < 0 ? -1 : 1;
   const base = Math.floor(cents / splitDivisor);
   const extra = cents % splitDivisor; // people who pay one cent more
@@ -149,9 +155,12 @@ export const calculateSplitShares = (total, splitDivisor) => {
 export const describeShare = ({ people, amount }) =>
   `${people} ${people === 1 ? "pays" : "pay"} $${amount.toFixed(2)}`;
 
-export const calculatePercentageTip = (subtotal, tipPercentage) => {
-  return percentOf(subtotal, tipPercentage);
-};
+// A share in a list of uneven ones, with the minus sign ahead of the dollar sign
+export const describeSignedShare = (share) =>
+  describeShare(share).replace("$-", "-$");
+
+export const calculatePercentageTip = (subtotal, tipPercentage) =>
+  percentOf(subtotal, tipPercentage);
 
 // A tax percent that can be used
 export const isValidRate = (rate) =>
@@ -161,7 +170,7 @@ export const isValidRate = (rate) =>
 export const isValidAmount = (dollars) =>
   typeof dollars === "number" &&
   dollars >= 0 &&
-  Number.isSafeInteger(Math.round(dollars * 100));
+  Number.isSafeInteger(nearestCents(dollars));
 
 // The whole bill in dollars, each part rounded to the cent
 export const calculateBill = (

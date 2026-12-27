@@ -1,6 +1,7 @@
 // What the split-the-bill screens show, worked out from the rows and people
 import { calculateSplitShares, lineTotalCents } from "./calculatorUtils";
 import { splitByItem } from "./itemSplit";
+import { nearestCents, sum } from "./money";
 
 // Who a row is for, in people order. [] means everyone, which is also what it
 // is when every person is listed. IDs matching nobody are ignored.
@@ -63,4 +64,4 @@ export const summarizeSplit = ({ rowData, people, bill, splitMode }) => {
 
 // Add dollar amounts in whole cents
 export const sumDollars = (amounts) =>
-  amounts.reduce((cents, amount) => cents + Math.round(amount * 100), 0) / 100;
+  sum(amounts.map(nearestCents)) / 100;

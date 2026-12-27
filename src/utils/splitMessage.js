@@ -3,7 +3,7 @@ import { billTitle } from "./billPdfName";
 import {
   calculateBill,
   calculateSplitShares,
-  describeShare,
+  describeSignedShare,
   toNumber,
 } from "./calculatorUtils";
 import { formatMoney } from "./money";
@@ -18,9 +18,7 @@ const evenLine = (total, ways) => {
   const who =
     shares.length === 1
       ? `${formatMoney(shares[0].amount)} each`
-      : shares
-          .map((share) => describeShare(share).replace("$-", "-$"))
-          .join(", ");
+      : shares.map(describeSignedShare).join(", ");
   return `Split ${ways} ways: ${who}`;
 };
 

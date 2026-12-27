@@ -45,7 +45,8 @@
   padding-right: max(16px, env(safe-area-inset-right));
 }
 
-.receipt-body.is-paste {
+.receipt-body.is-paste,
+.receipt-body.is-photo {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -80,6 +81,7 @@
 
 .receipt-alert {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   gap: 8px;
   color: var(--ink);
@@ -92,19 +94,12 @@
   color: var(--danger);
 }
 
-.receipt-body > .receipt-alert {
-  flex-shrink: 0;
-}
-
 .receipt-lead {
   margin-bottom: 10px;
 }
 
 /* The photo: previewed while read, and on call while checking */
 .receipt-body.is-photo {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   text-align: center;
 }
 

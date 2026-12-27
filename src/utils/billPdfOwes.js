@@ -84,14 +84,14 @@ const personBlocks = (share, lines, { longest, piece }) =>
 // One enormous name can't fit a page, so then rows have to be able to split
 const isOversized = (lines) => lines.some((line) => line.lines > MAX_ROW_LINES);
 
-const sharesOf = ({ rowData, people, splitMode }, bill) =>
-  summarizeSplit({ rowData, people, bill, splitMode }).shares;
+// The bill carries its rows and people as well as its amounts
+const sharesOf = (bill) => summarizeSplit({ ...bill, bill }).shares;
 
 // Names and amounts, or nothing for fewer than two people. pad is the space
 // above and below each.
 export const whoOwesWhat = (bill, pad) => {
   if (bill.people.length < 2) return [];
-  const rows = sharesOf(bill, bill).flatMap((share) =>
+  const rows = sharesOf(bill).flatMap((share) =>
     personBlocks(share, [], FULL_WIDTH).map((block) => [block])
   );
   return [section("Who owes what", rows, { pad })];
@@ -110,7 +110,7 @@ const amountsFit = (share) =>
 // By item: each person's items, then their part of the discount, tax and so on.
 // People sit side by side, unless an amount is too long for half a page.
 export const eachPersonsItems = (bill) => {
-  const shares = sharesOf(bill, bill);
+  const shares = sharesOf(bill);
   const columns = shares.every(amountsFit) ? 2 : 1;
   const width = columns === 2 ? COLUMN : FULL_WIDTH;
   const people = shares.map((share) => {

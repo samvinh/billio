@@ -1,6 +1,6 @@
 // Works out which amounts are items and which are the totals, by adding up.
 
-const sum = (values) => values.reduce((total, v) => total + v.cents, 0);
+const centsIn = (values) => values.reduce((total, v) => total + v.cents, 0);
 
 // Every way to pick up to size entries, smallest picks first
 const picks = (list, size) =>
@@ -22,7 +22,7 @@ const lastDigitOff = (a, b) =>
 // The discount that makes the items add up to the subtotal: none, or one
 // amount whose minus sign was lost
 const discountFor = (items, target, allowed) => {
-  const extra = sum(items) - target;
+  const extra = centsIn(items) - target;
   if (extra === 0) return { fix: null };
   if (!allowed || extra < 0 || extra % 2) return null;
   const fix = [...items].reverse().find((v) => v.cents === extra / 2);
@@ -39,13 +39,13 @@ const totalsAfter = (values, s, facts) => {
     const others = rest.filter((v) => v !== total && plausible(v, base));
     if (gap === 0) found.push({ total, charges: [] });
     picks(others.slice(0, 6), 4).forEach((charges) => {
-      if (charges.length && sum(charges) === gap) {
+      if (charges.length && centsIn(charges) === gap) {
         found.push({ total, charges });
       }
       // Or a discount listed under the subtotal as well
       const off =
         facts.discountWord &&
-        rest.find((v) => v.cents < 0 && sum(charges) + v.cents === gap);
+        rest.find((v) => v.cents < 0 && centsIn(charges) + v.cents === gap);
       if (off) {
         found.push({ total, charges, after: off });
       }
@@ -95,7 +95,7 @@ const itemsAbove = (values, i, facts) => {
   const lists = [before];
   // "Food Total" and "Alcohol Total" sit between the items and "Sub Total"
   for (let parts = 1; parts <= 3 && before.length > parts; parts++) {
-    if (sum(before.slice(-parts)) === values[i].cents) {
+    if (centsIn(before.slice(-parts)) === values[i].cents) {
       lists.push(before.slice(0, -parts));
     }
   }
@@ -126,7 +126,7 @@ export const solve = (values, facts) => {
       const charges = values.slice(end, i);
       const match = discountFor(
         items,
-        value.cents - sum(charges),
+        value.cents - centsIn(charges),
         facts.discountWord
       );
       if (match && items.length && charges.every((c) => plausible(c, value.cents))) {
@@ -167,7 +167,7 @@ export const inLabelOrder = (values, facts) => {
     const total = values[i + 1 + facts.chargeWords];
     const fits = (items) =>
       items.length &&
-      sum(items) === values[i].cents &&
+      centsIn(items) === values[i].cents &&
       facts.fits(items, null);
     const items = total && itemsAbove(values, i, facts).find(fits);
     if (items && charges.every((c) => plausible(c, values[i].cents))) {
