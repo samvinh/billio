@@ -28,9 +28,10 @@ State rates are averages of state and local sales tax as of July 2026, so the ta
 React 18 with Material UI, AG Grid for the item list and pdfmake for the PDF, built with Create React App. Receipt photos are read with PaddleOCR models running on ONNX Runtime Web. Those files are in `public/reader/`, with credits in [NOTICE.txt](public/reader/NOTICE.txt).
 
 - **Phone first.** The layout and controls are designed around a small screen and a thumb.
+- **Light and dark.** Billio follows your device's setting. PDFs are always light.
 - **Private.** Bills stay in your browser, and photos are read and PDFs made on your device. A bill only leaves your device when you share it.
 - **No extras in the code.** I haven't added ads, analytics or web fonts to the code.
-- **Tested.** Jest and React Testing Library check the math and the screens.
+- **Tested.** Jest and React Testing Library check the math and the screens. GitHub runs the tests on every pull request.
 
 ## Run it locally
 
