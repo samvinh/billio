@@ -436,7 +436,7 @@ describe("half cents round away from zero", () => {
     expect(calculateTotal(0, 0, 0, 1.005)).toBe(1.01);
   });
 
-  test("matches exact cent maths, and the parts add up to the total", () => {
+  test("matches exact cent math, and the parts add up to the total", () => {
     const cents = (dollars) => Math.round(dollars * 100);
     // whole numbers only, so the exact answer is easy to work out
     const exact = (amount, percentage) =>

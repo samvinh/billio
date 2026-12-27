@@ -65,7 +65,7 @@ h6 {
   min-height: 100dvh;
 }
 
-/* The centred column that the header, cards and bottom bar line up on */
+/* The centered column that the header, cards and bottom bar line up on */
 .column {
   width: 100%;
   max-width: 640px;

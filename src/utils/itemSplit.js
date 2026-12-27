@@ -1,4 +1,4 @@
-// Split a bill by who had which item. All the maths is in whole cents, and
+// Split a bill by who had which item. All the math is in whole cents, and
 // BigInt is used where a product or fraction could lose precision.
 /* global BigInt */
 import { lineTotalCents } from "./calculatorUtils";

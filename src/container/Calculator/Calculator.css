@@ -66,7 +66,7 @@
   text-transform: none;
 }
 
-/* MUI greys these for a light page */
+/* MUI grays these for a light page */
 .primary-button.primary-button:disabled {
   background-color: var(--disabled);
   color: var(--on-disabled);

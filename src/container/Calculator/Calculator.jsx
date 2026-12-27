@@ -265,7 +265,7 @@ const Calculator = () => {
     if (!selecting || selectedCount === 0) return setSelectMode(!selecting);
     gridRef.current.api.stopEditing();
     removeSelected();
-    // Ticks left over mean the delete was cancelled
+    // Ticks left over mean the delete was canceled
     if (gridRef.current.api.getSelectedRows().length === 0) {
       setSelectMode(false);
     }
@@ -313,7 +313,7 @@ const Calculator = () => {
   // Caught before the grid sees it, which would only close the box.
   const handleGridKeyDown = (e) => {
     if (!e.target.closest(".ag-cell-inline-editing")) return;
-    // Escape leaves a row added by Next item, once the grid has cancelled
+    // Escape leaves a row added by Next item, once the grid has canceled
     if (e.key === "Escape") return void setTimeout(blankRow.settle, 0, true);
     if (e.key !== "Enter") return;
     // Return is choosing a word, not finishing the box
@@ -334,7 +334,7 @@ const Calculator = () => {
   };
 
   const handleClearAll = () => {
-    gridRef.current.api.stopEditing(); // kept if the clear is cancelled
+    gridRef.current.api.stopEditing(); // kept if the clear is canceled
     clearData();
   };
 
