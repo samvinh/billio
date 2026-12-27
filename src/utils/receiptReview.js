@@ -1,19 +1,23 @@
 // A read receipt while it is checked, and how it goes onto the bill. All the
 // sums are in whole cents.
-import { calculateBill, calculateDiscount, toNumber } from "./calculatorUtils";
+import {
+  calculateBill,
+  calculateDiscount,
+  readCommas,
+  toNumber,
+} from "./calculatorUtils";
 import { isUntouched } from "./blankRow";
+import { MAX_RECEIPT_CENTS, nearestCents, sum } from "./money";
 
-const MAX_CENTS = 100000000; // $1,000,000
 const MAX_QTY = 999;
 
-const toCents = (dollars) => Math.round(dollars * 100);
-const sum = (values) => values.reduce((total, value) => total + value, 0);
 const asText = (cents) => (cents / 100).toFixed(2);
 
 // Whatever the reader found, as whole cents, or null
 const foundCents = (value) =>
-  typeof value === "number" && Math.abs(toCents(value)) <= MAX_CENTS
-    ? toCents(value)
+  typeof value === "number" &&
+  Math.abs(nearestCents(value)) <= MAX_RECEIPT_CENTS
+    ? nearestCents(value)
     : null;
 
 // Boxes hold text, so anything can be typed while editing
@@ -25,7 +29,7 @@ export const draftLine = (key, { name = "", qty = 1, total = null } = {}) => ({
 });
 
 // A receipt's total or subtotal below zero is a misreading, so it's left out
-const sumCents = (value) => {
+const printedCents = (value) => {
   const cents = foundCents(value);
   return cents !== null && cents >= 0 ? cents : null;
 };
@@ -36,8 +40,8 @@ export const createDraft = (receipt) => {
     const cents = foundCents(value);
     return cents !== null && cents >= least ? asText(cents) : null;
   };
-  const fees = (receipt?.fees || []).filter((fee) => sumCents(fee?.amount) > 0);
-  const feeCents = sum(fees.map((fee) => sumCents(fee.amount)));
+  const fees = (receipt?.fees || []).filter((fee) => printedCents(fee?.amount) > 0);
+  const feeCents = sum(fees.map((fee) => printedCents(fee.amount)));
   return {
     items: (receipt?.items || []).map((item, i) => draftLine(i, item || {})),
     fees: feeCents ? asText(feeCents) : null,
@@ -48,8 +52,8 @@ export const createDraft = (receipt) => {
     discount: box(receipt?.discount, 1),
     tax: box(receipt?.tax, 0),
     tip: box(receipt?.tip, 1),
-    subtotal: sumCents(receipt?.subtotal),
-    total: sumCents(receipt?.total),
+    subtotal: printedCents(receipt?.subtotal),
+    total: printedCents(receipt?.total),
     // With no items there is no review to show them on
     problems: (receipt?.problems || []).filter((code) => code !== "no-items"),
   };
@@ -59,13 +63,10 @@ export const createDraft = (receipt) => {
 export const readMoney = (text) => {
   let value = String(text ?? "").replace(/[$\s]/g, "");
   if (!value) return null;
-  // Some number pads only offer a comma
-  value = /^-?\d*,\d{1,2}$/.test(value)
-    ? value.replace(",", ".")
-    : value.replace(/,(?=\d{3})/g, "");
+  value = readCommas(value, /,(?=\d{3})/g);
   if (!/^-?(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(value)) return NaN;
-  const cents = toCents(Number(value));
-  return Math.abs(cents) <= MAX_CENTS ? cents || 0 : NaN;
+  const cents = nearestCents(Number(value));
+  return Math.abs(cents) <= MAX_RECEIPT_CENTS ? cents || 0 : NaN;
 };
 
 const readQty = (text) => {
@@ -147,7 +148,9 @@ export const discountPercent = (subtotalCents, discountCents) => {
     (hundredths) =>
       hundredths > 0 &&
       hundredths <= 10000 &&
-      toCents(calculateDiscount(subtotalCents / 100, hundredths / 100)) ===
+      nearestCents(
+        calculateDiscount(subtotalCents / 100, hundredths / 100)
+      ) ===
         discountCents
   );
   return match === undefined ? null : match / 100;

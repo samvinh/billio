@@ -1,11 +1,11 @@
 // What the parts of the exported PDF share
-import { formatMoney } from "./money";
+import { formatMoney, nearestCents } from "./money";
 
 export const TEAL = "#0b6b5f";
 export const GRAY = "#54635d";
 export const LINE = "#dde5e2";
 
-export const isZero = (dollars) => Math.round(dollars * 100) === 0;
+export const isZero = (dollars) => nearestCents(dollars) === 0;
 
 // pdfmake sizes a column to fit its longest word, so mark places where a very
 // long one may break (zero-width spaces). Ordinary words are left whole.

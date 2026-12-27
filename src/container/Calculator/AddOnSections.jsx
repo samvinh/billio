@@ -2,16 +2,26 @@ import React, { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   isValidAmount,
+  isValidRate,
   parseNumberInput,
   toNumber,
 } from "../../utils/calculatorUtils";
 
-// A button until there is a fee, then its dollar box
-const FeeSection = ({ fees, onChange }) => {
+// A button until there is an amount, then its box, between before and after
+const AddOnSection = ({
+  value,
+  onChange,
+  addLabel,
+  title,
+  removeLabel,
+  error,
+  before,
+  after,
+  inputProps,
+}) => {
   const [added, setAdded] = useState(false);
   const inputRef = useRef();
-  const open = added || toNumber(fees) !== 0;
-  const error = fees === "" || isValidAmount(fees) ? "" : "Enter 0 or more";
+  const open = added || toNumber(value) !== 0;
 
   const add = () => {
     // Renders the box now, so a phone opens its keyboard within the tap
@@ -31,7 +41,7 @@ const FeeSection = ({ fees, onChange }) => {
     return (
       <div className="option discount-option">
         <button type="button" className="link-button" onClick={add}>
-          + Add fee
+          {addLabel}
         </button>
       </div>
     );
@@ -40,33 +50,32 @@ const FeeSection = ({ fees, onChange }) => {
   return (
     <div className="option discount-option">
       <div className="money-line">
-        <h3>Fees</h3>
+        <h3>{title}</h3>
         <button
           type="button"
           className="link-button"
-          aria-label="Remove fees"
+          aria-label={removeLabel}
           onClick={remove}
         >
           Remove
         </button>
       </div>
       <div className="field-box percent-box">
-        <span aria-hidden="true">$</span>
+        {before}
         <input
           ref={inputRef}
-          id="fee-amount"
           type="number"
-          aria-label="Fee amount"
           aria-invalid={Boolean(error)}
-          value={fees}
+          value={value}
           min="0"
-          step="0.01"
           inputMode="decimal"
           onChange={(e) => {
             setAdded(true); // stays open while the box is retyped
             onChange(parseNumberInput(e.target.value));
           }}
+          {...inputProps}
         />
+        {after}
       </div>
       <p className="field-error" aria-live="polite">
         {error}
@@ -75,4 +84,40 @@ const FeeSection = ({ fees, onChange }) => {
   );
 };
 
-export default FeeSection;
+export const DiscountSection = ({ discount, onChange }) => (
+  <AddOnSection
+    value={discount}
+    onChange={onChange}
+    addLabel="+ Add discount"
+    title="Discount"
+    error={
+      discount === "" || isValidRate(discount)
+        ? ""
+        : "Enter a number from 0 to 100"
+    }
+    after={<span aria-hidden="true">%</span>}
+    inputProps={{
+      id: "discount-percentage",
+      "aria-label": "Discount percent",
+      max: "100",
+      step: "1",
+    }}
+  />
+);
+
+export const FeeSection = ({ fees, onChange }) => (
+  <AddOnSection
+    value={fees}
+    onChange={onChange}
+    addLabel="+ Add fee"
+    title="Fees"
+    removeLabel="Remove fees"
+    error={fees === "" || isValidAmount(fees) ? "" : "Enter 0 or more"}
+    before={<span aria-hidden="true">$</span>}
+    inputProps={{
+      id: "fee-amount",
+      "aria-label": "Fee amount",
+      step: "0.01",
+    }}
+  />
+);

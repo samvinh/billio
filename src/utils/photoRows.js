@@ -7,7 +7,7 @@ const median = (numbers) => {
 };
 
 // How far the page is turned, told by the long pieces
-export const pageTilt = (pieces) => {
+const pageTilt = (pieces) => {
   const long = pieces.filter((p) => p.w > p.h * 3);
   return median((long.length ? long : pieces).map((p) => p.angle));
 };

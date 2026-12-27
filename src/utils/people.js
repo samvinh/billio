@@ -1,5 +1,5 @@
 // The people on a bill. Every function returns new values and changes nothing.
-import { createRowId } from "./calculatorUtils";
+import { createRowId, parseJson } from "./calculatorUtils";
 
 const MAX_NAME_LENGTH = 30;
 const MAX_PLACEHOLDER_PEOPLE = 20;
@@ -43,12 +43,7 @@ export const removePerson = (people, id) =>
 
 // Turn the saved people string into usable people, dropping anything broken
 export const parsePeople = (text) => {
-  let saved;
-  try {
-    saved = JSON.parse(text);
-  } catch {
-    return [];
-  }
+  const saved = parseJson(text);
   if (!Array.isArray(saved)) return [];
 
   const ids = new Set();

@@ -74,7 +74,7 @@ const inGroups = (groups) => {
 };
 
 // Ways to choose the item names, most likely first
-export const nameChoices = (area) => {
+const nameChoices = (area) => {
   const all = area.filter((t) => t.type === "name");
   markContents(all);
   markChoices(all);

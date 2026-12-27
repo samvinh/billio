@@ -18,7 +18,7 @@ const decodeFile = (file) =>
   });
 
 // Very large photos are shrunk and very small ones enlarged
-export const scaleFor = (width, height) => {
+const scaleFor = (width, height) => {
   const side = Math.max(width, height);
   return Math.min(Math.max(side, SMALLEST), LARGEST) / side;
 };

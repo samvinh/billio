@@ -67,7 +67,8 @@
 }
 
 .text-action.text-action,
-.add-item.add-item {
+.add-item.add-item,
+.text-split-button.text-split-button {
   color: var(--focus);
   font-size: 1rem;
   font-weight: 500;
@@ -109,10 +110,6 @@
   min-height: 48px;
   border: 1.5px solid var(--edge);
   border-radius: 10px;
-  color: var(--focus);
-  font-size: 1rem;
-  font-weight: 500;
-  text-transform: none;
 }
 
 .text-split .note {
@@ -501,142 +498,6 @@
   transform: rotate(-135deg) translate(-3px, -3px);
 }
 
-/* Everything under the items; its cards sit in the column like the others */
-.after-items {
-  display: contents;
-}
-
-/* The plain buttons of the sections below the items */
-.after-items button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.after-items button:disabled {
-  cursor: default;
-}
-
-.after-items button:focus-visible,
-.after-items select:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.after-items h3 {
-  font-size: 1rem;
-  font-weight: 500;
-}
-
-.note {
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-/* A label on the left, which wraps, and an amount that's never cut */
-.money-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.money-line > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.money-line > :last-child:not(:first-child) {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.chevron {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-right: 4px;
-  border: solid var(--ink);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg) translate(-3px, -3px);
-}
-
-[aria-expanded="true"] > .chevron {
-  transform: rotate(-135deg) translate(-3px, -3px);
-}
-
-/* Everything under the items; its cards sit in the column like the others */
-.after-items {
-  display: contents;
-}
-
-/* The plain buttons of the sections below the items */
-.after-items button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.after-items button:disabled {
-  cursor: default;
-}
-
-.after-items button:focus-visible,
-.after-items select:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.after-items h3 {
-  font-size: 1rem;
-  font-weight: 500;
-}
-
-.note {
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-/* A label on the left, which wraps, and an amount that's never cut */
-.money-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.money-line > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.money-line > :last-child:not(:first-child) {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.chevron {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-right: 4px;
-  border: solid var(--ink);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg) translate(-3px, -3px);
-}
-
-[aria-expanded="true"] > .chevron {
-  transform: rotate(-135deg) translate(-3px, -3px);
-}
-
 /* Splitting the bill */
 .after-items .segmented {
   display: grid;
@@ -654,7 +515,8 @@
   font-weight: 500;
 }
 
-.after-items .segmented button[aria-pressed="true"] {
+.after-items .segmented button[aria-pressed="true"],
+.after-items .units button[aria-pressed="true"] {
   background: var(--deep);
   color: var(--on-dark);
 }
@@ -703,7 +565,8 @@
   background: var(--surface);
 }
 
-.after-items .pill[aria-pressed="true"] {
+.after-items .pill[aria-pressed="true"],
+.after-items .tip-choices button[aria-pressed="true"] {
   border-color: var(--focus);
   background: var(--teal);
   font-weight: 700;
@@ -855,11 +718,6 @@
   font-weight: 500;
 }
 
-.after-items .units button[aria-pressed="true"] {
-  background: var(--deep);
-  color: var(--on-dark);
-}
-
 .note-line {
   display: flex;
   flex-wrap: wrap;
@@ -924,7 +782,6 @@
 
 .after-items .tip-choices button {
   height: 48px;
-  padding: 0;
   border: 1.5px solid var(--edge);
   border-radius: 10px;
   font-weight: 500;
@@ -942,12 +799,6 @@
 
 .tip-choices [aria-pressed="true"] .tip-dollars {
   color: inherit;
-}
-
-.after-items .tip-choices button[aria-pressed="true"] {
-  border-color: var(--focus);
-  background: var(--teal);
-  font-weight: 700;
 }
 
 .tip-box {
@@ -1006,11 +857,8 @@
 }
 
 /* The totals */
-.bill-card > .totals {
-  margin-top: 8px;
-}
-
 .totals {
+  margin-top: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }

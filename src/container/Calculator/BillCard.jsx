@@ -11,8 +11,7 @@ import {
   typeTaxAmount,
   typeTaxPercentage,
 } from "../../utils/tax";
-import DiscountSection from "./DiscountSection";
-import FeeSection from "./FeeSection";
+import { DiscountSection, FeeSection } from "./AddOnSections";
 import PeopleCount from "./PeopleCount";
 import TaxSection from "./TaxSection";
 import TipSection from "./TipSection";

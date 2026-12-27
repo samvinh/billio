@@ -7,7 +7,9 @@ import {
   calculateBill,
   createRowId,
   emptyBill,
+  isPlainObject,
   isValidAmount,
+  parseJson,
   parseSavedRows,
   toNumber,
 } from "./calculatorUtils";
@@ -17,8 +19,8 @@ import { parseSavedTax } from "./tax";
 
 const KEY = "savedBills";
 
-const isPlainObject = (value) =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+// A saved bill's fields, in the order they are stored
+const FIELDS = [...Object.keys(emptyBill), "taxState"];
 
 const isId = (value) => typeof value === "string" && value !== "";
 
@@ -57,9 +59,7 @@ const toBill = (source) => {
     splitMode: source.splitMode === "item" ? "item" : "even",
   };
   // Every field of an empty bill, in one order, and the state for its tax
-  return Object.fromEntries(
-    [...Object.keys(emptyBill), "taxState"].map((key) => [key, values[key]])
-  );
+  return Object.fromEntries(FIELDS.map((key) => [key, values[key]]));
 };
 
 // Nothing entered. A tax rate alone doesn't count, as one stays after Clear All.
@@ -77,7 +77,7 @@ export const isBlank = (bill) => {
   );
 };
 
-export const sortNewest = (list) =>
+const sortNewest = (list) =>
   [...list].sort((a, b) => b.updatedAt - a.updatedAt);
 
 // The same text for the same values, whatever order the keys are in
@@ -143,12 +143,7 @@ export const summary = ({ id, updatedAt, bill }) => ({
 const readStored = () => {
   const text = readItem(KEY);
   if (text === null) return { bills: [], others: [] };
-  let saved;
-  try {
-    saved = JSON.parse(text);
-  } catch {
-    return null;
-  }
+  const saved = parseJson(text);
   if (!Array.isArray(saved)) return null;
 
   const bills = [];
@@ -203,19 +198,10 @@ export const updateBills = (change) => {
 
 // The bill the calculator has been keeping, read the way it reads it
 export const readCurrentBill = (read = readItem) => {
-  const json = (key) => {
-    try {
-      return JSON.parse(read(key));
-    } catch {
-      return [];
-    }
-  };
+  const json = (key) => parseJson(read(key));
   const splitDivisor = toNumber(read("splitDivisor"), 1);
   const saved = Object.fromEntries(
-    [...Object.keys(emptyBill), "taxState"].map((key) => [
-      key,
-      read(key) ?? undefined,
-    ])
+    FIELDS.map((key) => [key, read(key) ?? undefined])
   );
   return toBill({
     ...saved,
@@ -224,8 +210,6 @@ export const readCurrentBill = (read = readItem) => {
       read("people") === null
         ? peopleFromOldBill(read("contributors"), splitDivisor)
         : json("people"),
-    // Stored as text
-    taxPercentEstimated: read("taxPercentEstimated"),
   });
 };
 

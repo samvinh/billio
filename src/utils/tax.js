@@ -3,19 +3,21 @@
 import { STATE_TAX_RATES } from "../config/stateTaxRates";
 import {
   calculateBill,
+  isPlainObject,
   isValidAmount,
   isValidRate,
+  parseJson,
   parseNumberInput,
   toNumber,
 } from "./calculatorUtils";
 
-export const isStateCode = (code) =>
+const isStateCode = (code) =>
   Object.prototype.hasOwnProperty.call(STATE_TAX_RATES, code);
 
 export const stateName = (code) =>
   isStateCode(code) ? STATE_TAX_RATES[code].name : "";
 
-export const hasSavedRate = ({ taxState, savedTaxRates }) =>
+const hasSavedRate = ({ taxState, savedTaxRates }) =>
   Object.prototype.hasOwnProperty.call(savedTaxRates, taxState);
 
 // The person's own rate for a state, or else the average
@@ -121,13 +123,8 @@ export const taxError = ({ taxType, taxPercentage, taxAmount }) => {
 
 // Saved rates that aren't a known state and a percent are dropped
 const parseSavedRates = (text) => {
-  let saved;
-  try {
-    saved = JSON.parse(text);
-  } catch {
-    return {};
-  }
-  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  const saved = parseJson(text);
+  if (!isPlainObject(saved)) return {};
   return Object.fromEntries(
     Object.entries(saved).filter(
       ([code, rate]) => isStateCode(code) && isValidRate(rate)

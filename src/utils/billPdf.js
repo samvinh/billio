@@ -1,9 +1,10 @@
 import { format } from "date-fns";
 import {
   calculateSplitShares,
-  describeShare,
+  describeSignedShare,
   lineTotalCents,
   toNumber,
+  trimFloat,
 } from "./calculatorUtils";
 import { formatMoney } from "./money";
 import { billTitle, pdfFileName } from "./billPdfName";
@@ -40,7 +41,7 @@ const ICON = [
 
 // The quantity as entered, without float noise
 const quantityText = (qty) =>
-  String(Number((isNaN(qty) ? 0 : toNumber(qty)).toPrecision(15)));
+  String(trimFloat(isNaN(qty) ? 0 : toNumber(qty)));
 
 // The dark band across the top of the first page: a one-cell table that reaches
 // past the page margins
@@ -144,7 +145,7 @@ const splitRows = (total, splitDivisor) => {
     index === 0 ? `Split ${splitDivisor}-ways` : "",
     shares.length === 1
       ? formatMoney(share.amount)
-      : describeShare(share).replace("$-", "-$"),
+      : describeSignedShare(share),
   ]);
 };
 
@@ -153,7 +154,7 @@ const totals = (bill, splits) => {
   const { subtotal, discount, tax, fees = 0, tip, total } = bill;
   const percent =
     bill.tipType === "percentage"
-      ? ` (${Number(toNumber(bill.tipPercentage).toPrecision(15))}%)`
+      ? ` (${trimFloat(toNumber(bill.tipPercentage))}%)`
       : "";
   const parts = [
     ["Subtotal", subtotal],

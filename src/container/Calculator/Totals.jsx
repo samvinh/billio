@@ -1,15 +1,8 @@
 import React from "react";
 import { toNumber } from "../../utils/calculatorUtils";
-import { formatMoney } from "../../utils/money";
 import { isTaxEstimated } from "../../utils/tax";
+import MoneyLine from "./MoneyLine";
 import { formatPercent } from "./percent";
-
-const Line = ({ label, amount, className = "" }) => (
-  <div className={`money-line ${className}`}>
-    <span>{label}</span>
-    <span>{formatMoney(amount)}</span>
-  </div>
-);
 
 // The bill line by line, and each way's amount when it is split by number
 const Totals = ({ bill, amounts, splitDivisor, shares }) => {
@@ -28,27 +21,29 @@ const Totals = ({ bill, amounts, splitDivisor, shares }) => {
 
   return (
     <div className="totals">
-      <Line label="Subtotal" amount={subtotal} />
+      <MoneyLine label="Subtotal" amount={subtotal} />
       {discount > 0 && (
-        <Line
+        <MoneyLine
           label={`Discount, ${formatPercent(
             Math.min(toNumber(bill.discountPercentage), 100)
           )}`}
           amount={-discount}
         />
       )}
-      <Line label={taxLabel} amount={tax} />
-      {fees !== 0 && <Line label="Fees" amount={fees} />}
-      <Line label={tipLabel} amount={tip} />
-      <Line label="Total" amount={total} className="grand-total" />
-      {shares.length === 1 && <Line label={split} amount={shares[0].amount} />}
+      <MoneyLine label={taxLabel} amount={tax} />
+      {fees !== 0 && <MoneyLine label="Fees" amount={fees} />}
+      <MoneyLine label={tipLabel} amount={tip} />
+      <MoneyLine label="Total" amount={total} className="grand-total" />
+      {shares.length === 1 && (
+        <MoneyLine label={split} amount={shares[0].amount} />
+      )}
       {shares.length > 1 && (
         <>
           <div className="money-line">
             <span>{split}</span>
           </div>
           {shares.map(({ people, amount }) => (
-            <Line
+            <MoneyLine
               key={amount}
               label={`${people} ${people === 1 ? "pays" : "pay"}`}
               amount={amount}

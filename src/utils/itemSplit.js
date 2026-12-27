@@ -2,10 +2,9 @@
 // BigInt is used where a product or fraction could lose precision.
 /* global BigInt */
 import { lineTotalCents } from "./calculatorUtils";
+import { nearestCents, sum } from "./money";
 
 const toDollars = (cents) => (cents || 0) / 100; // never -0
-const billCents = (dollars) => Math.round(dollars * 100);
-const sum = (values) => values.reduce((total, value) => total + value, 0);
 
 // Larger BigInt first, then people order
 const largestFirst = (values) => (a, b) => {
@@ -83,10 +82,10 @@ export const splitByItem = ({ rowData, people, bill }) => {
   let weights = subtotals.map((cents) => Math.max(cents, 0));
   if (sum(weights) === 0) weights = people.map(() => 1);
 
-  const discounts = allocate(billCents(bill.discount), weights);
-  const taxes = allocate(billCents(bill.tax), weights);
-  const tips = allocate(billCents(bill.tip), weights);
-  const fees = allocate(billCents(bill.fees || 0), weights);
+  const discounts = allocate(nearestCents(bill.discount), weights);
+  const taxes = allocate(nearestCents(bill.tax), weights);
+  const tips = allocate(nearestCents(bill.tip), weights);
+  const fees = allocate(nearestCents(bill.fees || 0), weights);
 
   return people.map(({ id, name }, index) => ({
     id,

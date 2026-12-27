@@ -3,13 +3,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import { formatMoney } from "../../utils/money";
 import { sumDollars } from "../../utils/splitView";
-
-const Line = ({ label, amount }) => (
-  <div className="money-line">
-    <span>{label}</span>
-    <span>{formatMoney(amount)}</span>
-  </div>
-);
+import MoneyLine from "./MoneyLine";
 
 // A person's items and their share of each
 const Items = ({ items }) =>
@@ -17,7 +11,7 @@ const Items = ({ items }) =>
     <p className="note">No items</p>
   ) : (
     items.map((item) => (
-      <Line
+      <MoneyLine
         key={item.rowId}
         label={
           <>
@@ -94,13 +88,15 @@ const WhoOwesWhat = ({
                   {showItemCosts && open && <hr />}
                   {open && (
                     <>
-                      <Line label="Items" amount={share.subtotal} />
+                      <MoneyLine label="Items" amount={share.subtotal} />
                       {discounted && (
-                        <Line label="Discount" amount={-share.discount} />
+                        <MoneyLine label="Discount" amount={-share.discount} />
                       )}
-                      <Line label="Tax" amount={share.tax} />
-                      {hasFees && <Line label="Fees" amount={share.fees} />}
-                      <Line label="Tip" amount={share.tip} />
+                      <MoneyLine label="Tax" amount={share.tax} />
+                      {hasFees && (
+                        <MoneyLine label="Fees" amount={share.fees} />
+                      )}
+                      <MoneyLine label="Tip" amount={share.tip} />
                     </>
                   )}
                 </div>
