@@ -1,6 +1,7 @@
 {
   "short_name": "Billio",
   "name": "Billio",
+  "description": "Split a bill: add items or scan a receipt, choose who had what, and see what each person owes with tax and tip. Free, no account.",
   "icons": [
     {
       "src": "favicon.ico",

@@ -8,9 +8,9 @@
   margin: 0;
 }
 
-/* Always light, even when the phone is in dark mode */
+/* Native boxes and scrollbars follow the device too */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 }
 
 /* Keeps a focused field clear of the bottom bar */

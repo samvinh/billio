@@ -66,6 +66,12 @@
   text-transform: none;
 }
 
+/* MUI greys these for a light page */
+.primary-button.primary-button:disabled {
+  background-color: var(--disabled);
+  color: var(--on-disabled);
+}
+
 .text-action.text-action,
 .add-item.add-item,
 .text-split-button.text-split-button {
@@ -147,7 +153,7 @@
 .add-item.add-item.is-next:hover {
   border: 1.5px solid var(--teal);
   background: var(--teal);
-  color: var(--ink);
+  color: var(--on-teal);
   font-weight: 700;
 }
 
@@ -387,8 +393,8 @@
   height: 44px;
   padding-left: 14px;
   border-radius: 22px;
-  background: var(--deep);
-  color: var(--on-dark);
+  background: var(--chip);
+  color: var(--on-chip);
   font-weight: 500;
 }
 
@@ -517,8 +523,8 @@
 
 .after-items .segmented button[aria-pressed="true"],
 .after-items .units button[aria-pressed="true"] {
-  background: var(--deep);
-  color: var(--on-dark);
+  background: var(--selected);
+  color: var(--on-selected);
 }
 
 .split-list {
@@ -569,6 +575,7 @@
 .after-items .tip-choices button[aria-pressed="true"] {
   border-color: var(--focus);
   background: var(--teal);
+  color: var(--on-teal);
   font-weight: 700;
 }
 
@@ -911,7 +918,7 @@
 .owes-switch.owes-switch .MuiSwitch-thumb {
   width: 24px;
   height: 24px;
-  background: var(--surface);
+  background: var(--thumb);
   box-shadow: none;
 }
 

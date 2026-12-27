@@ -118,6 +118,7 @@
   flex-shrink: 0;
   height: 8px !important;
   border-radius: 4px;
+  background-color: var(--progress-track) !important;
 }
 
 .receipt-photo {
@@ -365,6 +366,16 @@
   height: 22px;
   margin: 0;
   accent-color: var(--focus);
+}
+
+/* The browser's own unticked box is a grey block on the dark sheet */
+@media (prefers-color-scheme: dark) {
+  .replace input:not(:checked) {
+    -webkit-appearance: none;
+    appearance: none;
+    border: 1.5px solid var(--edge);
+    border-radius: 3px;
+  }
 }
 
 .fee-names {
